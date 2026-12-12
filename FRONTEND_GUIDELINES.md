@@ -1,5 +1,9 @@
 # BillTurn Frontend Guidelines
 
+## Phase 48 — Launcher badge
+
+Launcher badge represents unread background alerts. Keep actionable in-app counts independent.
+
 ## Phase 47 — Update prompt
 
 Bound the update card to available screen height. Scroll heading and release notes together above fixed actions. Allow the whole card to scroll for short windows or enlarged text.

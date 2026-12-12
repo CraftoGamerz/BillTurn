@@ -1,5 +1,9 @@
 # BillTurn Implementation Plan
 
+## Phase 48 — Launcher badge
+
+48.1 Trace launcher writes. 48.2 Clear delivered notifications on resume and suppress foreground replay. 48.3 Test lifecycle and signed APK. 48.4 Publish and check update feed.
+
 ## Phase 47 — Update prompt
 
 47.1 Inspect launch, resume and layout. 47.2 Fix prompt sizing and check lifecycle. 47.3 Test and verify signed Android build. 47.4 Push and verify the patch through the existing release channel.

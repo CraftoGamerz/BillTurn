@@ -1,5 +1,7 @@
 package com.billturn.app
 
+import android.app.NotificationManager
+import me.leolin.shortcutbadger.ShortcutBadger
 import android.os.Build
 import android.os.Bundle
 
@@ -11,6 +13,17 @@ import com.facebook.react.defaults.DefaultReactActivityDelegate
 import expo.modules.ReactActivityDelegateWrapper
 
 class MainActivity : ReactActivity() {
+  override fun onResume() {
+    super.onResume()
+    // Android derives notification dots from delivered alerts. Leave scheduled reminders intact.
+    (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancelAll()
+    // Some launchers also store a separate numeric count. Avoid blocking the UI on vendor IPC.
+    val app = applicationContext
+    android.os.AsyncTask.THREAD_POOL_EXECUTOR.execute {
+      runCatching { ShortcutBadger.removeCount(app) }
+    }
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     // Set the theme to AppTheme BEFORE onCreate to support
     // coloring the background, status bar, and navigation bar.

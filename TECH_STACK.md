@@ -1,5 +1,9 @@
 # BillTurn Technical Stack
 
+## Phase 48 — Launcher badge
+
+BillTurn 1.0.16 Android code 17. Use Android NotificationManager and expose the existing Expo Notifications dependency me.leolin:ShortcutBadger:1.1.22 for legacy launcher counters.
+
 ## Phase 47 — Update prompt
 
 BillTurn 1.0.15 Android code 16. Existing React Native AppState, ScrollView, safe areas and Android installer. No new packages.

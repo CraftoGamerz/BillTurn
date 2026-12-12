@@ -1,5 +1,9 @@
 # BillTurn App Flow
 
+## Phase 48 — Launcher badge
+
+Launch or resume → clear delivered BillTurn notifications and launcher count. Continue to show pending payments and tasks in the app. New background events can notify again.
+
 ## Phase 47 — Update prompt
 
 Launch or background → active checks for updates when enabled. Later dismisses for this visit. Settings can check manually even when automatic checks are off. Ignore duplicate active events and installer returns while the prompt is open.

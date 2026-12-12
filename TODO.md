@@ -1,5 +1,12 @@
 # BillTurn TODO
 
+## Phase 48 — Launcher badge
+
+- [x] 48.1 `done` — Found pending count reset on resume and inbox replay.
+- [x] 48.2 `done` — Clear launcher badge.
+- [x] 48.3 `done` — 135 tests and typecheck passed. Android 14 test alert present in background, gone on resume. Signed production APK installed and launched. OEM counters unverified.
+- [ ] 48.4 `in progress` — Publish and verify.
+
 ## Phase 47 — Update prompt
 
 - [x] 47.1 `done` — Traced prompt, delays and saved dismissal.

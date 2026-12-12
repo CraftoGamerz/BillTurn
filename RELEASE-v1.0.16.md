@@ -1,0 +1,2 @@
+- Opening BillTurn clears the app icon badge. Pending requests stay in Payments.
+- Scroll update notes and check for updates on open.

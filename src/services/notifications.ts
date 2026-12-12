@@ -24,18 +24,22 @@ export function resetPushRegistration() {
   unsubscribeForegroundMessage = null;
 }
 
+let foreground = true;
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
+    shouldShowAlert: !foreground,
+    shouldShowBanner: !foreground,
+    shouldShowList: !foreground,
+    shouldPlaySound: !foreground,
+    shouldSetBadge: !foreground,
   }),
 });
 
 export function setNotificationAppState(nextState: AppStateStatus) {
-  // Keep due notifications until reviewed; launcher dots depend on active notifications.
+  foreground = nextState !== 'background';
+  if (nextState === 'active' && Platform.OS !== 'android') {
+    void Notifications.setBadgeCountAsync(0).catch(() => undefined);
+  }
 }
 
 function immediateTaskTrigger() {
@@ -186,8 +190,18 @@ export function syncPaymentInbox(member: Member | null, pendingIds: string[]) {
       await AsyncStorage.removeItem(key);
       return;
     }
-    if (prior === signature || !(await Notifications.getPermissionsAsync()).granted) return;
+    if (prior === signature) return;
+    // A request shown in-app must not recreate a dismissed launcher notification.
+    if (foreground) {
+      await AsyncStorage.setItem(key, signature);
+      return;
+    }
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
     await Notifications.dismissNotificationAsync(identifier);
+    if (foreground) {
+      await AsyncStorage.setItem(key, signature);
+      return;
+    }
     await Notifications.scheduleNotificationAsync({
       identifier,
       content: {

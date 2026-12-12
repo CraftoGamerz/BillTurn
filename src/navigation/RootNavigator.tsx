@@ -12,7 +12,7 @@ import { AwayUpdatesPrompt } from '../components/AwayUpdatesPrompt';
 import { useAppTheme } from '../theme/useAppTheme';
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import {roomCode} from '../services/roomPolicy';
-import { Linking, View, Text, StyleSheet, AppState, AppStateStatus } from 'react-native';
+import { Linking, View, Text, StyleSheet } from 'react-native';
 import { NavigationContainer, DarkTheme, createNavigationContainerRef } from '@react-navigation/native';
 import * as Notifications from 'expo-notifications';
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
@@ -162,13 +162,8 @@ export function RootNavigator() {
   const pendingInbox = useMemo(() => payments.filter(p => p.status==='pending' && p.toMemberId===currentMember?.id).map(p => p.id),[payments,currentMember?.id]);
   useEffect(() => {
     if(!financialReady || !currentMember) return;
-    const sync = () => void syncPaymentInbox(currentMember,pendingInbox).catch(()=>undefined);
-    sync();
-    const subscription = AppState.addEventListener('change',state=>{if(state==='active')sync();});
-    return ()=>subscription.remove();
+    void syncPaymentInbox(currentMember,pendingInbox).catch(()=>undefined);
   },[financialReady,currentMember,pendingInbox]);
-  const badgeCount = financialReady ? pendingInbox.length : 0;
-  useEffect(()=>{ const update=()=>void Notifications.setBadgeCountAsync(badgeCount).catch(()=>undefined); update(); const sub=AppState.addEventListener('change',state=>{if(state==='active')update();}); return ()=>sub.remove(); },[badgeCount]);
   const lastNotificationResponse = Notifications.useLastNotificationResponse();
   useEffect(()=>{
     if(!navReady || !currentMember || !currentRoom || isLoading || !lastNotificationResponse || !navigationRef.isReady()) return;

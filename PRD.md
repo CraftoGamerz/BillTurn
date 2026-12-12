@@ -1,5 +1,9 @@
 # BillTurn Product Requirements
 
+## Phase 48 — Launcher badge
+
+Clear the launcher badge on open without resolving pending requests or disabling future alerts.
+
 ## Phase 47 — Update prompt
 
 Offer a newer stable build when Android opens. Keep update controls reachable even with long notes.

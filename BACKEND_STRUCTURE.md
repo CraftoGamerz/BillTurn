@@ -1,5 +1,9 @@
 # BillTurn Backend Structure
 
+## Phase 48 — Launcher badge
+
+No database writes or FCM changes. Record the pending inbox signature locally while active to prevent replay. Retain scheduled reminders.
+
 ## Phase 47 — Update prompt
 
 Use the existing GitHub latest endpoint and signed installer. Keep one request in flight. Retire the six-hour delay and permanent per-version dismissal. Retain automatic check opt-out and manual retry.
