@@ -1,5 +1,9 @@
 # BillTurn Technical Stack
 
+## Phase 47 — Update prompt
+
+BillTurn 1.0.15 Android code 16. Existing React Native AppState, ScrollView, safe areas and Android installer. No new packages.
+
 ## Phase 46 — Rooms and invitations
 
 BillTurn 1.0.14 Android code 15. Existing Google/Firebase auth, collectionGroup members index, AsyncStorage, native Linking and Share. GitHub Pages on main /docs for invite fallback, custom Android billturn://join/CODE. No new packages.

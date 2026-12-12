@@ -1,5 +1,9 @@
 # BillTurn Backend Structure
 
+## Phase 47 — Update prompt
+
+Use the existing GitHub latest endpoint and signed installer. Keep one request in flight. Retire the six-hour delay and permanent per-version dismissal. Retain automatic check opt-out and manual retry.
+
 ## Phase 46 — Rooms and invitations
 
 Read own active members by userId and isActive, verify room availability, switch without writing membership. Explicit join uses existing transaction and rules. No schema changes. Store default room ID per uid locally. Accept only supported links and safe room codes; use a fragment on the HTTPS invite page. No automatic join or role assignment. Update check preference stays on device.

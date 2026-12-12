@@ -1,0 +1,2 @@
+- Scroll long update notes and reach both buttons on small screens.
+- Check for updates when BillTurn opens. Later reminds you next visit.

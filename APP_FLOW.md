@@ -1,5 +1,9 @@
 # BillTurn App Flow
 
+## Phase 47 — Update prompt
+
+Launch or background → active checks for updates when enabled. Later dismisses for this visit. Settings can check manually even when automatic checks are off. Ignore duplicate active events and installer returns while the prompt is open.
+
 ## Phase 46 — Rooms and invitations
 
 Welcome → Sign up with Google → select/create/join. More or Settings → My rooms → open, set or clear default, share, create or join. Open shared HTTPS landing page → open BillTurn or copy code and install. Pending invites wait through sign-in, then require confirmation. Keep current membership on switch. Startup prefers default, then last room. Revoked/deleted rooms return to chooser. Settings → automatic update checks, manual checks and release history.

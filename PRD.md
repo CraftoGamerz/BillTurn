@@ -1,5 +1,9 @@
 # BillTurn Product Requirements
 
+## Phase 47 — Update prompt
+
+Offer a newer stable build when Android opens. Keep update controls reachable even with long notes.
+
 ## Phase 46 — Rooms and invitations
 
 Google signup, multiple active memberships, device-specific default, confirmed link joins, faster item selection and transitions, richer seasonal colors, optional automatic checks and release history. Keep room permissions, balances, draft isolation and manual releases intact.

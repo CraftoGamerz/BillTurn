@@ -1,5 +1,9 @@
 # BillTurn Implementation Plan
 
+## Phase 47 — Update prompt
+
+47.1 Inspect launch, resume and layout. 47.2 Fix prompt sizing and check lifecycle. 47.3 Test and verify signed Android build. 47.4 Push and verify the patch through the existing release channel.
+
 ## Phase 46 — Rooms and invitations
 
 46.1 Inspect auth, sync, picker and releases. 46.2 Build room selection, signup and invite flow with membership tests. 46.3 After room changes, optimize picker, transitions, seasons and update controls. 46.4 Run checks, build and verify signed APK. 46.4a After the initial build, reduce tab and ledger work, compare results and rebuild. 46.5 Push main, verify invite landing and publish verified release.

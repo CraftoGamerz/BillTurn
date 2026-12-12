@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {AppState, Linking, Switch, Modal, NativeModules, Platform, ScrollView, Text, View} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {useWindowDimensions, AppState, Linking, Switch, Modal, NativeModules, Platform, ScrollView, Text, View} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system';
 import {Download} from 'lucide-react-native';
@@ -11,9 +12,7 @@ import {Card} from './Card';
 
 const installer = NativeModules.UpdateInstaller;
 const supported = Platform.OS === 'android' && !!installer;
-const lastKey = 'billturn:lastReleaseCheck';
 const autoKey = 'billturn:autoReleaseCheck';
-const laterKey = 'billturn:releaseLater';
 const useCheck = create<{request: number; checking: boolean; message: string}>(() => ({
   request: 0, checking: false, message: '',
 }));
@@ -48,64 +47,81 @@ export function UpdateSettings() {
 
 export function UpdatePrompt() {
   const {palette} = useAppTheme();
-  const request = useCheck(s=>s.request);
+  const {height, width, fontScale} = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const available = height - insets.top - insets.bottom - 32;
+  const compact = available < 340 || width < 320 || fontScale > 1.3;
+  const showing = useRef(false);
   const [release, setRelease] = useState<Release|null>(null);
   const [progress, setProgress] = useState('');
   const [notice, setNotice] = useState('');
   const busy = useRef(false);
   const job = useRef<FileSystem.DownloadResumable|null>(null);
   const verifiedDownload = useRef('');
-  const checking = useRef(false);
-
   useEffect(()=>{
-    if (!supported || release) return;
+    if (!supported) return;
     let alive = true;
+    let pending: AbortController | null = null;
+    let background = AppState.currentState === 'background';
+    const automatic = async () => (await AsyncStorage.getItem(autoKey)) !== 'off';
     const check = async (manual: boolean) => {
-      if (checking.current) return;
-      checking.current = true;
+      if (pending || showing.current || (!manual && background)) return;
       const controller = new AbortController();
+      pending = controller;
+      useCheck.setState({checking:true, message:''});
       const timer = setTimeout(()=>controller.abort(),12000);
       try {
-        if (!manual && await AsyncStorage.getItem(autoKey)==='off')return;
-        const last = Number(await AsyncStorage.getItem(lastKey).catch(()=>null));
-        const elapsed = Date.now()-last;
-        if (!manual && elapsed >= 0 && elapsed < 6*3600000) return;
-        useCheck.setState({checking:true,message:''});
-        const response = await fetch(latestEndpoint, {signal:controller.signal,headers:{Accept:'application/vnd.github+json'}});
+        if (!manual && !(await automatic())) return;
+        if (!alive) return;
+        const response = await fetch(latestEndpoint, {
+          signal:controller.signal,
+          headers:{Accept:'application/vnd.github+json', 'Cache-Control':'no-cache'},
+        });
         if (!response.ok && response.status !== 404) throw new Error('Release check failed');
         const next = response.status === 404 ? null : readRelease(await response.json(),installer.version);
         if (!alive) return;
-        void AsyncStorage.setItem(lastKey,String(Date.now())).catch(()=>{});
         if (!next) {
           useCheck.setState({message:'No newer release available.'});
           return;
         }
-        const later = await AsyncStorage.getItem(laterKey).catch(()=>null);
         useCheck.setState({message:`Version ${next.version} available`});
-        if (alive && (manual || (later !== next.version && await AsyncStorage.getItem(autoKey)!=='off'))) {
+        if ((manual || await automatic()) && alive && !background) {
+          showing.current = true;
           setNotice('');
           setRelease(next);
         }
       } catch {
-        if (manual) useCheck.setState({message:'Could not check GitHub. Try again.'});
+        if (alive && manual) useCheck.setState({message:'Could not check GitHub. Try again.'});
       } finally {
         clearTimeout(timer);
-        checking.current=false;
-        useCheck.setState({checking:false});
+        pending = null;
+        if (alive) useCheck.setState({checking:false});
       }
     };
-    // Consume manual requests once, including when the sheet is dismissed.
-    const manual = request > 0;
-    const start = setTimeout(()=>void check(manual),manual?0:5000);
-    const subscription = AppState.addEventListener('change',s=>{if(s==='active') void check(false);});
-    return ()=>{alive=false;clearTimeout(start);subscription.remove();};
-  },[request,release]);
+    const unsubscribe = useCheck.subscribe((state, previous)=>{
+      if (state.request !== previous.request) void check(true);
+    });
+    const subscription = AppState.addEventListener('change',state=>{
+      if (state === 'background') background = true;
+      if (state === 'active' && background) {
+        background = false;
+        void check(false);
+      }
+    });
+    void check(false);
+    return ()=>{
+      alive = false;
+      unsubscribe();
+      subscription.remove();
+      pending?.abort();
+      useCheck.setState({checking:false});
+    };
+  },[]);
 
   if (!release) return null;
   const close = () => {
     if (busy.current) return;
-    void AsyncStorage.setItem(laterKey,release.version).catch(()=>{});
-    useCheck.setState({request:0});
+    showing.current = false;
     setRelease(null);
   };
   const install = async () => {
@@ -143,20 +159,32 @@ export function UpdatePrompt() {
       setProgress('');
     }
   };
-  return <Modal transparent visible animationType="none" onRequestClose={close}>
-    <View style={{flex:1,justifyContent:'center',alignItems:'center',backgroundColor:'#000A',padding:20}}>
-      <View style={{width:'100%',maxWidth:460,maxHeight:'88%',padding:20,borderRadius:16,backgroundColor:palette.card}}>
-        <Text style={{color:palette.accent,fontWeight:'600'}}>BillTurn {release.version}</Text>
-        <Text accessibilityRole="header" style={{fontSize:24,fontWeight:'700',color:'#F5F7FF',marginVertical:12}}>Good news, a new update is here!</Text>
-        <ScrollView style={{flexShrink:1,marginBottom:14}}>
-          <Text style={{color:'#DBE3F7',fontSize:15,lineHeight:23}}>{release.notes}</Text>
-        </ScrollView>
-        {!!notice && <Text accessibilityLiveRegion="polite" style={{color:palette.accent,marginBottom:10}}>{notice}</Text>}
+  const actions = (
+    <View style={{flexShrink:0, paddingTop:12, gap:8}}>
+        {!!notice && <Text accessibilityLiveRegion="polite" style={{color:palette.accent}}>{notice}</Text>}
         <Button icon={<Download size={18} color="white"/>} disabled={!!progress}
           title={progress || (verifiedDownload.current===release.digest?'Install':`Update · ${(release.size/1e6).toFixed(1)} MB`)}
           onPress={()=>{void install();}} />
-        <Button style={{marginTop:8}} variant="outline" title={job.current?'Cancel download':'Later'}
+        <Button variant="outline" title={job.current?'Cancel download':'Later'}
           disabled={!!progress&&!job.current} onPress={()=>{if(job.current) void job.current.cancelAsync().catch(()=>{});else close();}}/>
+    </View>
+  );
+  return <Modal transparent visible animationType="fade" onRequestClose={close}>
+    <View style={{flex:1, justifyContent:'center', alignItems:'center', backgroundColor:'#000A',
+      paddingTop:insets.top+16, paddingBottom:insets.bottom+16,
+      paddingLeft:insets.left+16, paddingRight:insets.right+16}}>
+      <View style={{width:'100%', maxWidth:460, maxHeight:available, flexShrink:1,
+        padding:compact?12:18, borderRadius:16, backgroundColor:palette.card}}>
+        <ScrollView style={{flexGrow:0, flexShrink:1}} persistentScrollbar
+          contentContainerStyle={{paddingRight:8, paddingBottom:4}}>
+          <Text style={{color:palette.accent,fontWeight:'600'}}>BillTurn {release.version}</Text>
+          <Text accessibilityRole="header" style={{fontSize:22,fontWeight:'700',color:'#F5F7FF',marginVertical:10}}>
+            Good news, a new update is here!
+          </Text>
+          <Text style={{color:'#DBE3F7',fontSize:15,lineHeight:23}}>{release.notes}</Text>
+          {compact && actions}
+        </ScrollView>
+        {!compact && actions}
       </View>
     </View>
   </Modal>;

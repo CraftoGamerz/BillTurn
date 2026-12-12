@@ -12,7 +12,7 @@ Shared invites open a GitHub Pages landing page at https://craftogamerz.github.i
 
 ## Getting updates
 
-Install v1.0.13 manually if you have an earlier build. From v1.0.13 onward BillTurn checks GitHub at launch or on return, at most once every six hours after a successful check. Starting with 1.0.14, automatic checks can be disabled in Settings. Choose **Later** to hide that version until you check manually under **Settings → App updates**.
+Install v1.0.13 manually if you have an earlier build. Starting with v1.0.15, BillTurn checks GitHub when opened or brought back from the background. **Later** dismisses the prompt for this visit. Disable automatic checks or check manually in **Settings → App updates**. Older versions may require a manual check.
 
 Choose **Update** to download the APK. Android may ask you to allow installs from BillTurn. Return to BillTurn and tap **Install**, then confirm the Android prompt. The installer checks the APK digest, application ID, version and signing certificate. Keep the original signing key for every update.
 

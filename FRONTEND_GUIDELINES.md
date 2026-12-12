@@ -1,5 +1,9 @@
 # BillTurn Frontend Guidelines
 
+## Phase 47 — Update prompt
+
+Bound the update card to available screen height. Scroll heading and release notes together above fixed actions. Allow the whole card to scroll for short windows or enlarged text.
+
 ## Phase 46 — Rooms and invitations
 
 One scrollable room chooser with active and default indicators, explicit actions, busy/error states and a searchable list. Use deep winter blues and bright summer citrus on warm dark surfaces, decorative sun without covering controls. Respect reduced motion. Bound initial catalogue rows while preserving search and more results.

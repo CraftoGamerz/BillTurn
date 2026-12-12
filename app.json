@@ -2,7 +2,7 @@
   "expo": {
     "name": "BillTurn",
     "slug": "billturn",
-    "version": "1.0.14",
+    "version": "1.0.15",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -21,7 +21,7 @@
       "bundleIdentifier": "com.billturn.app"
     },
     "android": {
-      "versionCode": 15,
+      "versionCode": 16,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon-safe.png",
         "backgroundColor": "#151F3A"

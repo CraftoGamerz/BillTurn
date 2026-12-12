@@ -19,3 +19,9 @@ test('parse GitHub notes and accept only the matching release asset',()=>{
   assert.throws(()=>readRelease({...data,assets:[{...apk,...patch}]},'1.0.12'));
  }
 });
+
+test('long release notes remain bounded and short notes remain complete',()=>{
+ const body='Feature details. '.repeat(500);
+ assert.equal(readRelease({...data,body},'1.0.12')?.notes,body.slice(0,6000));
+ assert.equal(readRelease({...data,body:'One change'},'1.0.12')?.notes,'One change');
+});
