@@ -1,5 +1,9 @@
 # BillTurn App Flow
 
+## Phase 49 — Setup and access
+
+Settings → Share app or Invite room. Tour → setup and notification permission or skip. Profile → selected session spending, all-cycle dues and expandable payments. Settings → Manage access → confirm permanent removal. Settings or signed-in room chooser → Delete my account → disclose retention → Google verification → clear memberships → delete Firebase login. Active owners must first resolve their rooms. Failed cleanup is retryable. Background update notification opens app for standard checks.
+
 ## Phase 48 — Launcher badge
 
 Launch or resume → clear delivered BillTurn notifications and launcher count. Continue to show pending payments and tasks in the app. New background events can notify again.

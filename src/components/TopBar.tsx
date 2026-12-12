@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import Svg,{Defs,RadialGradient,Stop,Rect} from 'react-native-svg';
 import { useSeasonTheme, useAppTheme } from '../theme/useAppTheme';
 import { attentionCount as countAttention } from '../services/attentionPolicy';
-import { View, Text, StyleSheet } from 'react-native';
+import { ActivityIndicator, View, Text, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Sun, Snowflake, Bell, MoreHorizontal } from 'lucide-react-native';
 import { AnimatedPressable } from './AnimatedPressable';
@@ -10,6 +10,18 @@ import {HomeModeControl} from './HomeModeControl';
 import { MoreMenuSheet } from './MoreMenuSheet';
 import { ActionCenterSheet } from './ActionCenterSheet';
 import { useBillTurnStore } from '../store/useBillTurnStore';
+
+function RefreshIndicator(){
+  const syncing=useBillTurnStore(s=>s.financialReady && s.financialRefreshing);
+  const [show,setShow]=useState(false);
+  const {palette}=useAppTheme();
+  React.useEffect(()=>{
+    if(!syncing){setShow(false);return;}
+    const timer=setTimeout(()=>setShow(true),280);
+    return ()=>clearTimeout(timer);
+  },[syncing]);
+  return show&&syncing?<ActivityIndicator accessibilityLabel="Refreshing balances" size="small" color={palette.secondary}/>:null;
+}
 
 /** Static top brand bar shown on every screen: "BillTurn" banner + ⋯ advanced-options menu. */
 export const TopBar: React.FC = () => {
@@ -37,6 +49,7 @@ export const TopBar: React.FC = () => {
         </View>}
         <View style={{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:10}}>
           <Text style={styles.brand} numberOfLines={1} adjustsFontSizeToFit>BillTurn</Text>
+          <RefreshIndicator/>
           {season==='Summer' && <Sun size={22} color={palette.accent} fill="#FFB638"/>}
           {season==='Winter' && <Snowflake size={20} color={palette.accent}/>}
         </View>

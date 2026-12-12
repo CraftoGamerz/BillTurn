@@ -1,3 +1,4 @@
+import {useTyping} from './useTyping';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {showAddMenu} from '../services/fabPolicy';
 import { useAppTheme } from '../theme/useAppTheme';
@@ -25,11 +26,11 @@ export const FAB: React.FC = () => {
   const expenses = useBillTurnStore(state => state.expenses);
   const payments = useBillTurnStore(state => state.payments);
 
-  const activePayments = payments.filter((payment) => payment.seasonId === currentRoom?.activeSeasonId);
-  const { net } = calculateMemberNet(expenses, currentMember?.id || '', payments);
+  const typing=useTyping();
+  const { net } = React.useMemo(()=>calculateMemberNet(expenses, currentMember?.id || '', payments),[expenses,currentMember?.id,payments]);
 
   const today = new Date().toDateString();
-  const madePaymentToday = activePayments.some(p => p.fromMemberId === currentMember?.id && new Date(p.createdAt).toDateString() === today);
+  const madePaymentToday = payments.some(p => p.seasonId===currentRoom?.activeSeasonId && p.fromMemberId === currentMember?.id && new Date(p.createdAt).toDateString() === today);
   const shouldShowBadge = financialReady && net < 0 && !madePaymentToday;
 
   const toggleMenu = () => {
@@ -78,9 +79,9 @@ export const FAB: React.FC = () => {
 
   return (
     <View style={styles.container} pointerEvents="box-none">
-      {isOpen && <Pressable style={[StyleSheet.absoluteFill, styles.menuBackdrop]} onPress={toggleMenu} />}
+      {!typing && isOpen && <Pressable style={[StyleSheet.absoluteFill, styles.menuBackdrop]} onPress={toggleMenu} />}
 
-      <View style={[styles.dial,{bottom:82+Math.max(8,insets.bottom)}]}>
+      {!typing && <View style={[styles.dial,{bottom:82+Math.max(8,insets.bottom)}]}>
         {isOpen && <Animated.View style={[styles.item, { transform: [{ translateY: paymentTranslateY }], opacity }]}>
           <Text style={styles.label}>Add Payment</Text>
           <AnimatedPressable style={[styles.button, styles.subButton]} onPress={openAddPayment} scaleTo={0.85} accessibilityRole="button" accessibilityLabel="Add payment">
@@ -102,7 +103,7 @@ export const FAB: React.FC = () => {
           </Animated.View>
           {!isOpen && shouldShowBadge && <View style={styles.badge}><Text style={styles.badgeText}>1</Text></View>}
         </AnimatedPressable>
-      </View>
+      </View>}
 
       <PaymentModal visible={showPaymentModal} onClose={() => setShowPaymentModal(false)} />
     </View>

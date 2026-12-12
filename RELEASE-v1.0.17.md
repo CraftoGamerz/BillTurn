@@ -1,0 +1,5 @@
+- New profile breakdown for session spending, payments and outstanding balances.
+- Hide navigation while typing and refresh balances without rebuilding live rooms.
+- Share the app or invite a roommate directly. Try the new guided setup.
+- Get one Android reminder per new release when notifications are allowed.
+- Settings now includes creator removal and verified account deletion. Shared records stay intact.

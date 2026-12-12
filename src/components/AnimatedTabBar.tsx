@@ -1,3 +1,4 @@
+import {useTyping} from './useTyping';
 import { useAppTheme } from '../theme/useAppTheme';
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, Keyboard, StyleProp, ViewStyle } from 'react-native';
@@ -34,9 +35,11 @@ export const AnimatedTabBar: React.FC<AnimatedTabBarProps> = ({ state, navigatio
   const payments = useBillTurnStore((s) => s.payments);
   const tasks = useBillTurnStore((s) => s.tasks);
   const ready = useBillTurnStore(s=>s.financialReady);
-  const pendingPaymentCount = payments.filter((payment) => payment.status === 'pending' && payment.toMemberId === currentMember?.id).length;
+  const typing=useTyping();
+  const pendingPaymentCount = React.useMemo(()=>payments.filter((payment) => payment.status === 'pending' && payment.toMemberId === currentMember?.id).length,[payments,currentMember?.id]);
   const taskAttentionCount = tasks.filter((task) => task.status === 'pending' && task.currentTurnMemberId === currentMember?.id).length;
 
+  if(typing)return null;
   return (
     <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       {state.routes.map((route: any, index: number) => {
@@ -76,7 +79,7 @@ export const AnimatedTabBar: React.FC<AnimatedTabBarProps> = ({ state, navigatio
             onLongPress={onLongPress}
             scaleTo={0.96}
             showFocusOutline={false}
-            style={styles.tab}
+            style={[styles.tab,isFocused&&{backgroundColor:themeColor('#1B2743')}]}
           >
             <View collapsable={false} style={styles.iconBubble}>
               <TabHighlight selected={isFocused} style={styles.tabActive} />
@@ -111,7 +114,7 @@ const baseStyles = StyleSheet.create({
     gap: 1,
   },
   tabActive: {
-    top: -11, left: '25%', right: '25%', height: 2,
+    top: -6, left: '28%', right: '28%', height: 3, borderRadius:2,
     backgroundColor: '#A89AFF',
   },
   iconBubble: {

@@ -3,6 +3,8 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useWindowDimensions, AppState, Linking, Switch, Modal, NativeModules, Platform, ScrollView, Text, View} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system';
+import * as Notifications from 'expo-notifications';
+import {requestNotificationPermission} from '../services/notifications';
 import {Download} from 'lucide-react-native';
 import {create} from 'zustand';
 import {repo, latestEndpoint, readRelease, Release} from '../services/releasePolicy';
@@ -13,6 +15,11 @@ import {Card} from './Card';
 const installer = NativeModules.UpdateInstaller;
 const supported = Platform.OS === 'android' && !!installer;
 const autoKey = 'billturn:autoReleaseCheck';
+const alertsKey = 'billturn:releaseNotifications';
+async function preferences(){
+  const [[,automatic],[,alerts]]=await AsyncStorage.multiGet([autoKey, alertsKey]);
+  return {automatic:automatic!=='off', alerts:alerts!=='off'};
+}
 const useCheck = create<{request: number; checking: boolean; message: string}>(() => ({
   request: 0, checking: false, message: '',
 }));
@@ -20,24 +27,50 @@ const useCheck = create<{request: number; checking: boolean; message: string}>((
 export function UpdateSettings() {
   const {checking, message} = useCheck();
   const {palette}=useAppTheme();
-  const [automatic,setAutomatic]=useState<boolean|null>(null);
-  useEffect(()=>{void AsyncStorage.getItem(autoKey).then(value=>setAutomatic(value!=='off')).catch(()=>setAutomatic(true));},[]);
+  const [prefs,setPrefs]=useState<{automatic:boolean; alerts:boolean}|null>(null);
+  const [allowed,setAllowed]=useState<boolean|null>(null);
+  useEffect(()=>{
+    const check=()=>void Notifications.getPermissionsAsync().then(p=>setAllowed(p.granted)).catch(()=>undefined);
+    check();
+    const sub=AppState.addEventListener('change',state=>{if(state==='active')check();});
+    return ()=>sub.remove();
+  },[]);
+  const [saving,setSaving]=useState(false);
+  useEffect(()=>{void preferences().then(setPrefs).catch(()=>useCheck.setState({message:'Could not load preferences.'}));},[]);
+  const save=async(key:'automatic'|'alerts',value:boolean)=>{
+    if(!prefs||saving)return;
+    setSaving(true);
+    const next={...prefs,[key]:value};
+    try{
+      if(key==='alerts'&&value&&!(await requestNotificationPermission())){
+        useCheck.setState({message:'Allow notifications in Android settings.'});
+        return;
+      }
+      if(key==='alerts'&&value)setAllowed(true);
+      await installer.scheduleChecks(next.automatic&&next.alerts);
+      await AsyncStorage.setItem(key==='alerts'?alertsKey:autoKey,value?'on':'off');
+      setPrefs(next);
+      useCheck.setState({message:''});
+    }catch{
+      void installer.scheduleChecks(prefs.automatic&&prefs.alerts).catch(()=>undefined);
+      useCheck.setState({message:'Could not save this setting.'});
+    }finally{setSaving(false);}
+  };
   if (!supported) return null;
   return <Card>
     <Text style={{color:'#F5F7FF',fontSize:17,fontWeight:'700'}}>App updates</Text>
     <Text style={{color:'#B0BDD7',marginVertical:10}} accessibilityLiveRegion="polite">
       BillTurn {installer.version}{message ? ' · ' + message : ''}
     </Text>
-    <View style={{flexDirection:'row',alignItems:'center',marginBottom:12}}>
-      <Text style={{color:'#DBE3F7',flex:1}}>Check automatically</Text>
-      <Switch accessibilityLabel="Check automatically" trackColor={{true:palette.primary,false:palette.border}}
-        value={automatic!==false} disabled={automatic===null} onValueChange={value=>{
-          setAutomatic(value);
-          void AsyncStorage.setItem(autoKey,value?'on':'off').catch(()=>{
-            setAutomatic(!value);useCheck.setState({message:'Could not save this setting.'});
-          });
-        }}/>
-    </View>
+    {(['automatic','alerts'] as const).map(key=>{
+      const label=key==='automatic'?'Check automatically':'Notify me about updates';
+      return <View key={key} style={{flexDirection:'row',alignItems:'center',minHeight:48}}>
+        <Text style={{color:'#DBE3F7',flex:1}}>{label}</Text>
+        <Switch accessibilityLabel={label} trackColor={{true:palette.primary,false:palette.border}}
+          disabled={!prefs||saving||(key==='alerts'&&!prefs.automatic)}
+          value={!!prefs?.automatic&&prefs[key]&&(key!=='alerts'||allowed===true)} onValueChange={v=>void save(key,v)}/>
+      </View>;
+    })}
     <Button variant="outline" disabled={checking} title={checking?'Checking…':'Check for updates'}
       onPress={()=>useCheck.setState(s=>({request:s.request+1}))} />
     <Button title="Release history" variant="outline" style={{marginTop:8}}
@@ -61,6 +94,7 @@ export function UpdatePrompt() {
   useEffect(()=>{
     if (!supported) return;
     let alive = true;
+    void preferences().then(p=>alive && installer.scheduleChecks(p.automatic&&p.alerts)).catch(()=>undefined);
     let pending: AbortController | null = null;
     let background = AppState.currentState === 'background';
     const automatic = async () => (await AsyncStorage.getItem(autoKey)) !== 'off';

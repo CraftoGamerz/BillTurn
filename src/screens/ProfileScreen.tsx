@@ -1,8 +1,6 @@
+import {ShareLinks} from '../components/ShareLinks';
 import { FinancialSummary } from '../components/FinancialSummary';
-import { ProfileActivity } from '../components/ProfileActivity';
 import { formatError } from '../utils/errorHelpers';
-import { MoreMenuSheet } from '../components/MoreMenuSheet';
-import { ActionCenterSheet } from '../components/ActionCenterSheet';
 import { useAppTheme } from '../theme/useAppTheme';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Image, Alert, KeyboardAvoidingView, Platform } from 'react-native';
@@ -22,8 +20,6 @@ import { ZoomableImageModal } from '../components/ZoomableImageModal';
 export const ProfileScreen: React.FC = () => {
   const { styles, color: themeColor } = useAppTheme(baseStyles);
 
-  const [showMore, setShowMore] = useState(false);
-  const [showActions, setShowActions] = useState(false);
   const user = useBillTurnStore((state) => state.user);
   const currentMember = useBillTurnStore((state) => state.currentMember);
   const currentRoom = useBillTurnStore((state) => state.currentRoom);
@@ -103,22 +99,19 @@ export const ProfileScreen: React.FC = () => {
           </View>
         </Card>
         </FadeInView>
-        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}><Button title="Action center" variant="outline" onPress={() => setShowActions(true)} style={{ flex: 1 }} /><Button title="More" variant="outline" onPress={() => setShowMore(true)} style={{ flex: 1 }} /></View>
 
+        <View style={{flexDirection:'row',gap:8,marginBottom:12,flexWrap:'wrap'}}>
+          <Button title="Add expense" icon={<ReceiptText size={16} color={themeColor('#C4BCFF')}/>} variant="outline"
+            onPress={()=>navigation.navigate('AddExpense')} style={{flexGrow:1}}/>
+          <Button title="Settings" icon={<Settings2 size={16} color="#FFFFFF"/>}
+            onPress={()=>navigation.navigate('Settings')} style={{flexGrow:1}}/>
+        </View>
         <FinancialSummary />
-        <ProfileActivity />
-
-
-        <Card>
-          <Text style={styles.cardTitle}>Personal settings</Text>
-          <Text style={styles.cardSub}>Manage home mode, sessions and room sync.</Text>
-          <Button title="Settings" onPress={() => navigation.navigate('Settings')} icon={<Settings2 size={16} color={themeColor("#FFFFFF")} />} style={{ marginTop: 12 }} />
-        </Card>
 
         {/* Room Invitation Code */}
         <Card>
           <Text style={styles.cardTitle}>Room invite code</Text>
-          <Text style={styles.cardSub}>Share this Room ID with roommates to let them join your room:</Text>
+          <ShareLinks/>
 
           <View style={styles.roomCodeBox}>
             <Text style={styles.roomCodeText}>{currentRoom?.id}</Text>
@@ -158,8 +151,6 @@ export const ProfileScreen: React.FC = () => {
         <Text style={{ color: themeColor("#9BAAC8"), textAlign: 'center', fontSize: 12, marginTop: 28, marginBottom: 16 }}>Created by COC FUN</Text>
       </KeyboardAwareScrollView>
       </View>
-      <MoreMenuSheet visible={showMore} onClose={() => setShowMore(false)} />
-      <ActionCenterSheet visible={showActions} onClose={() => setShowActions(false)} />
       <ZoomableImageModal visible={showProfilePhoto} uri={user?.photoURL} title="Your profile photo" onClose={() => setShowProfilePhoto(false)} />
     </View>
   );

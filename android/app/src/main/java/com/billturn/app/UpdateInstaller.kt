@@ -26,6 +26,14 @@ class UpdateInstaller(private val context: ReactApplicationContext) : ReactConte
   override fun getConstants() = mutableMapOf<String, Any>("version" to BuildConfig.VERSION_NAME)
 
   @ReactMethod
+  fun scheduleChecks(enabled: Boolean, promise: Promise) {
+    try {
+      ReleaseCheckJob.configure(context, enabled)
+      promise.resolve(null)
+    } catch (e: Exception) { promise.reject("UPDATE_JOB", "Could not change update reminders", e) }
+  }
+
+  @ReactMethod
   @Suppress("DEPRECATION")
   fun install(version: String, digest: String, promise: Promise) {
     if (!busy.compareAndSet(false, true)) {

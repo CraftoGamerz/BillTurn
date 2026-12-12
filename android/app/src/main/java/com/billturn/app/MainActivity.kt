@@ -15,13 +15,19 @@ import expo.modules.ReactActivityDelegateWrapper
 class MainActivity : ReactActivity() {
   override fun onResume() {
     super.onResume()
+    ReleaseCheckJob.foreground = true
     // Android derives notification dots from delivered alerts. Leave scheduled reminders intact.
     (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancelAll()
     // Some launchers also store a separate numeric count. Avoid blocking the UI on vendor IPC.
     val app = applicationContext
-    android.os.AsyncTask.THREAD_POOL_EXECUTOR.execute {
+    java.util.concurrent.ForkJoinPool.commonPool().execute {
       runCatching { ShortcutBadger.removeCount(app) }
     }
+  }
+
+  override fun onPause() {
+    ReleaseCheckJob.foreground = false
+    super.onPause()
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {

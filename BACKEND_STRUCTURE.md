@@ -1,5 +1,9 @@
 # BillTurn Backend Structure
 
+## Phase 49 — Setup and access
+
+Reserve removedAt (server timestamp) on inactive membership tombstones. Allow only owner removal of another non-owner or self removal if not an active owner. Clear profile, privileges and push tokens. Block reactivation and document deletion for tombstones. Retain original ledger identifiers. Reauthenticate before self-deletion, check owned rooms on server, clean up own memberships then delete Firebase user. No Google account deletion. Check GitHub latest stable APK metadata daily with network, once per newer release, honoring check and notification preferences.
+
 ## Phase 48 — Launcher badge
 
 No database writes or FCM changes. Record the pending inbox signature locally while active to prevent replay. Retain scheduled reminders.

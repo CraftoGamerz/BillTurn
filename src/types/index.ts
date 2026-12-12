@@ -41,6 +41,7 @@ export interface Member {
   isActive: boolean;
   joinedAt: number;
   onboardedAt?: number;
+  removedAt?: unknown;
 }
 
 export interface FoodCatalogItem {

@@ -1,3 +1,5 @@
+import {ShareLinks} from '../components/ShareLinks';
+import {AccessSettings} from '../components/AccessSettings';
 import {UpdateSettings} from '../components/AppUpdates';
 import { useThemeStore } from '../store/useThemeStore';
 import { SettingsSearch } from '../components/SettingsSearch';
@@ -112,7 +114,8 @@ export const SettingsScreen: React.FC = () => {
         </View>
 
         <SettingsSearch />
-        <Button title="My rooms · switch or invite" onPress={()=>navigation.navigate('Rooms')} variant="outline" style={{marginBottom:14}} />
+        <Button title="My rooms" onPress={()=>navigation.navigate('Rooms')} variant="outline" />
+        <ShareLinks/>
         <Card onLayout={e=>{anchors.current.device=e.nativeEvent.layout.y;if(route.params?.focus==='device')focusSection();}}>
           <Text style={styles.cardTitle}>This device</Text>
           <Text style={styles.cardSub}>{roomTheme?`Admin has selected ${roomTheme} for this room. Your personal palette applies in rooms without a shared theme.`:'Seasonal colors keep the same layout and actions.'}</Text>
@@ -138,7 +141,7 @@ export const SettingsScreen: React.FC = () => {
         </Card>
         <View onLayout={e=>{anchors.current['room-wide']=e.nativeEvent.layout.y;if(route.params?.focus==='room-wide')focusSection();}}><RoomWideSettings /></View>
         <Card>
-          <Text style={styles.cardTitle}>Export history</Text><Text style={styles.cardSub}>Complete authorized history: members, shares, contributions, payments, dues and settlements. As creator, you can export your room directly without enabling a feature.</Text>
+          <Text style={styles.cardTitle}>Export history</Text><Text style={styles.cardSub}>Members, expenses, dues and payments.</Text>
           <Button title="Save CSV" disabled={!room||!member?.isActive||(!creator&&(syncStatus!=='live'||!featureEnabled('exports',global,room?.roomRules?.features)))} onPress={async()=>{if(!room)return;const saved=await saveCsv(async()=>{if(creator){const uid=authModule?.().currentUser?.uid;if(!uid)throw new Error('Please sign in again.');const csv=await readCreatorCsv(firestoreModule().collection('rooms').doc(room.id),uid);if(authModule().currentUser?.uid!==uid||useBillTurnStore.getState().currentRoom?.id!==room.id)throw new Error('Your account or room changed. Please reopen export.');return csv;}else{const result=await financialApi(room.id,'exportCsv',{});return result.csv;}});if(saved)useToastStore.getState().show('CSV saved in your selected folder.','success');}} />
           <Text style={styles.cardSub}>{creator?'Creator export reads the latest room history directly. Choose a folder when prompted.':!featureEnabled('exports',global,room?.roomRules?.features)?restrictionMessage('exports'):syncStatus!=='live'?'Connect and refresh before exporting a complete snapshot.':'Choose a folder when prompted. Exported files contain personal financial history.'}</Text>
         </Card>
@@ -147,7 +150,7 @@ export const SettingsScreen: React.FC = () => {
             <View style={styles.cardHeadingIcon}><ArrowUpRight size={18} color={themeColor("#C4BCFF")} /></View>
             <View style={styles.cardHeadingCopy}>
               <Text style={styles.cardTitle}>Quick actions</Text>
-              <Text style={styles.cardSub}>Jump into the workflows you use most without opening the main tab first.</Text>
+
             </View>
           </View>
           <View style={styles.quickGrid}>
@@ -161,7 +164,7 @@ export const SettingsScreen: React.FC = () => {
               <Text style={styles.quickTitle}>Payments</Text>
               <Text style={styles.quickMeta}>Review dues & requests</Text>
             </AnimatedPressable>
-            <AnimatedPressable style={styles.quickAction} onPress={() => navigation.navigate('Tasks')} scaleTo={0.97} accessibilityRole="button" accessibilityLabel="Open task rotations">
+            <AnimatedPressable style={styles.quickAction} onPress={() => navigation.navigate('MainTabs',{screen:'Tasks'})} scaleTo={0.97} accessibilityRole="button" accessibilityLabel="Open task rotations">
               <View style={[styles.quickIcon, styles.quickIconGreen]}><ListChecks size={18} color={themeColor("#74D6A3")} /></View>
               <Text style={styles.quickTitle}>Tasks</Text>
               <Text style={styles.quickMeta}>See your next turn</Text>
@@ -252,7 +255,8 @@ export const SettingsScreen: React.FC = () => {
 
 
 
-        <UpdateSettings />
+        <View onLayout={e=>{anchors.current.updates=e.nativeEvent.layout.y;if(route.params?.focus==='updates')focusSection();}}><UpdateSettings /></View>
+        <View onLayout={e=>{anchors.current.access=e.nativeEvent.layout.y;if(route.params?.focus==='access')focusSection();}}><AccessSettings /></View>
         <Text style={styles.footer}>Personal choices stay on this device. Room-wide settings apply live.</Text>
       </ScrollView>
     </View>

@@ -1,5 +1,9 @@
 # BillTurn Frontend Guidelines
 
+## Phase 49 — Setup and access
+
+Hide tabs and floating add controls during text input. Preserve open forms. Keep Profile free of floating controls and place Settings beside the direct add shortcut. Show delayed, nonblocking refresh feedback. Use aligned amount columns, compact expandable rows, session labels and short suggested item chips. Separate public download links from private invites. Confirm irreversible actions.
+
 ## Phase 48 — Launcher badge
 
 Launcher badge represents unread background alerts. Keep actionable in-app counts independent.

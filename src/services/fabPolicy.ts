@@ -5,5 +5,5 @@ export function activeActionRoute(state: any): string | null {
   return route.state ? activeActionRoute(route.state) || route.name : route.name;
 }
 export function showAddMenu(state: any): boolean {
-  return ['Expenses','ExpensesList','Payments','Tasks','Profile','Admin'].includes(activeActionRoute(state) || '');
+  return ['Expenses','ExpensesList','Payments','Tasks','Admin'].includes(activeActionRoute(state) || '');
 }

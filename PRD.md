@@ -1,5 +1,9 @@
 # BillTurn Product Requirements
 
+## Phase 49 — Setup and access
+
+Notify Android users once per newer verified stable release while away. Add creator-only permanent room removal, self account deletion, setup, sharing, clearer profile metrics, keyboard-aware navigation and responsive resume. Preserve ledger history and opt-outs.
+
 ## Phase 48 — Launcher badge
 
 Clear the launcher badge on open without resolving pending requests or disabling future alerts.

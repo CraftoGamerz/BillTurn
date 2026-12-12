@@ -696,7 +696,7 @@ export const AdminScreen: React.FC = () => {
           </Card>
           <Card>
             <Text style={styles.sectionHeader}>Member controls</Text>
-            {members.map(mem=><AnimatedPressable key={mem.id} accessibilityRole="button" onPress={()=>{setFocusedMember(mem.id);setActiveSection('members');}} style={{minHeight:48,flexDirection:'row',alignItems:'center',gap:10}}>
+            {members.filter(mem=>!mem.removedAt).map(mem=><AnimatedPressable key={mem.id} accessibilityRole="button" onPress={()=>{setFocusedMember(mem.id);setActiveSection('members');}} style={{minHeight:48,flexDirection:'row',alignItems:'center',gap:10}}>
               <Users size={16} color={themeColor("#A89AFF")} /><Text style={[styles.memberNameText,{flex:1}]}>{mem.displayName}</Text><ChevronRight size={18} color={themeColor("#B0BDD7")} />
             </AnimatedPressable>)}
           </Card>
@@ -706,7 +706,7 @@ export const AdminScreen: React.FC = () => {
           <View>
             <Text style={styles.sectionHeader}>Room Members & Role Access Control</Text>
             {!!focusedMember && <Button title="Show all members" variant="outline" onPress={()=>setFocusedMember(null)} />}
-            {members.filter(mem=>!focusedMember||mem.id===focusedMember).map((mem) => {
+            {members.filter(mem=>!mem.removedAt&&(!focusedMember||mem.id===focusedMember)).map((mem) => {
               const stats = memberStats[mem.id];
               const isSelf = mem.id === currentMember?.id;
               const isRenaming = renameTarget === mem.id;

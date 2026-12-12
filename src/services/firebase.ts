@@ -75,3 +75,23 @@ async function performSignOut() {
 export function isNativeFirebaseAvailable(): boolean {
   return authModule !== null && firestoreModule !== null;
 }
+
+export function deleteVerifiedAccount(uid: string, cleanup: () => Promise<void>) {
+  return authenticate(async () => {
+    const user = authModule?.().currentUser;
+    if (!user || user.uid !== uid) throw new Error('Please sign in again.');
+    const result: any = await GoogleSignin.signIn();
+    const token = result.data?.idToken || result.idToken;
+    if (!token) throw new Error('Google verification cancelled.');
+    await user.reauthenticateWithCredential(authModule.GoogleAuthProvider.credential(token));
+    if (authModule().currentUser?.uid !== uid) throw new Error('Account changed.');
+    await cleanup();
+    try {
+      if (authModule().currentUser?.uid !== uid) throw new Error('Account changed.');
+      await user.delete();
+    } catch {
+      throw new Error('Room profiles were removed. Retry account deletion from My rooms to finish.');
+    }
+    await Promise.allSettled([GoogleSignin.signOut(), messagingModule?.().deleteToken()]);
+  });
+}

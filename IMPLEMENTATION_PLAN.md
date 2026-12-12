@@ -1,5 +1,9 @@
 # BillTurn Implementation Plan
 
+## Phase 49 — Setup and access
+
+49.1 Inspect auth, updates, sync and layout. 49.2 Implement and test access rules and account flows. 49.3 Add background release reminders and preferences. 49.4 Upgrade sharing, setup, navigation, resume and profile. 49.5 Verify tests, signed build and rule compatibility. 49.6 Publish verified patch and check feed.
+
 ## Phase 48 — Launcher badge
 
 48.1 Trace launcher writes. 48.2 Clear delivered notifications on resume and suppress foreground replay. 48.3 Test lifecycle and signed APK. 48.4 Publish and check update feed.

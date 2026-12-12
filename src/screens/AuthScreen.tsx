@@ -1,5 +1,6 @@
 import {useNavigation,useRoute} from '@react-navigation/native';
 import {useReducedMotion} from 'react-native-reanimated';
+import {AccessSettings} from '../components/AccessSettings';
 import {RoomList} from '../components/RoomList';
 import {roomCode} from '../services/roomPolicy';
 import { useAppTheme } from '../theme/useAppTheme';
@@ -212,6 +213,7 @@ export const AuthScreen: React.FC = () => {
                   <ChevronRight size={18} color={themeColor('#B0BDD7')} />
                 </AnimatedPressable>
               </View></>}
+              {user && !current && <AccessSettings accountOnly/>}
             </Card>
           )}
 

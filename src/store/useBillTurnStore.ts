@@ -669,6 +669,7 @@ export const useBillTurnStore = create<BillTurnState>((set, get) => ({
         if (!freshRoom.exists || freshRoom.data()?.isDeleted) throw new Error('Room is unavailable');
         const existing = await transaction.get(memberRef);
         if (!existing.exists) transaction.set(memberRef, newMember);
+        else if (existing.data().removedAt) throw new Error('This membership was permanently removed.');
         else if (!existing.data().isActive) transaction.update(memberRef, { isActive: true, displayName: newMember.displayName, avatarUrl: newMember.avatarUrl, gmail: newMember.gmail });
       });
     } catch (writeError) {

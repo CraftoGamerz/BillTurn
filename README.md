@@ -30,3 +30,13 @@ Use Node, JDK 17 and the Android SDK. Install dependencies with `npm ci` and `np
 Run `npm run typecheck` and `npm test`. For release builds supply android/keystore.properties with storeFile, storePassword, keyAlias and keyPassword. Keep signing materials outside Git. Run `gradlew.bat :app:assembleRelease` from android on Windows. Never publish a debug-signed build.
 
 See [the project plan](IMPLEMENTATION_PLAN.md) and [backend documentation](BACKEND_STRUCTURE.md) for the data model and rollout constraints.
+
+## Setup, updates and account access
+
+Settings and Profile have separate actions for the public download link and a private room invite. A shared room code allows a signed-in recipient to request entry. Settings can replay the tour.
+
+After opening v1.0.17, Android schedules a daily network check when automatic checks and update alerts are enabled. Android notification permission is required. Timing depends on the device. Android can defer the job while offline, power restricted or force stopped. The check uses GitHub release metadata and never installs an APK in the background.
+
+Under **Settings → Account & access**, only the creator can permanently remove a non-owner. Use temporary deactivation in Admin if you intend to restore access. Permanent removal prevents the same BillTurn user ID from rejoining. Settle payments and reassign tasks first.
+
+**Delete my BillTurn account** is also available on the signed-in room chooser. Active room creators must resolve ownership before deletion. After Google verification, room profiles are replaced by inactive former-member records, push tokens are removed, and the Firebase login is deleted. The Google account is unchanged. Shared expense, payment, task and audit history, including original identifiers and any names in historical text, remains. Cleanup runs in batches. If interrupted, retry from Settings or the room chooser.

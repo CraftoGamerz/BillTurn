@@ -128,3 +128,43 @@ test('creator-only live feature switches, scoped reminder preferences and global
  assert.equal((await request(`rooms/${room}`,'creator','PATCH',roomData)).status,200);
  assert.equal((await request(path('foodCatalog/resumed'),'creator','PATCH',{roomId:room,name:'Tea',category:'Food',defaultPrice:1,isActive:true})).status,200);
 });
+
+test('permanent removal only allows self or creator, keeps immutable history and protects ownership',async()=>{
+ const remove=async(target,actor)=>{
+   const id=member(target);
+   const name='projects/'+project+'/databases/(default)/documents/'+path('members/'+id);
+   const data={...profile(target),role:'member',displayName:'Former member',isActive:false};
+   return fetch(root+':commit',{method:'POST',headers:{Authorization:'Bearer '+token(actor),'Content-Type':'application/json'},
+     body:JSON.stringify({writes:[{update:{name,fields:fields(data)},updateTransforms:[{fieldPath:'removedAt',setToServerValue:'REQUEST_TIME'}]},
+        {delete:name.replace('/members/','/pushTokens/')},
+        ...(actor===target?[]:[{update:{name:name.replace('/members/','/auditLogs/'),fields:fields({id,roomId:room,memberId:member(actor),timestamp:Date.now(),action:'Remove Member',involvedMemberIds:[member(actor),id]})}}])]})});
+ };
+ for(const uid of ['former','self'])await request(path('members/'+member(uid)),'system','PATCH',profile(uid));
+ for(const actor of ['promoted','alice'])assert.equal((await remove('former',actor)).status,403);
+ assert.equal((await remove('creator','creator')).status,403);
+ for(const [uid,actor] of [['former','creator'],['self','self']]){
+   const res=await remove(uid,actor);assert.equal(res.status,200,await res.text());
+   const ref=path('members/'+member(uid));
+   assert.equal((await request(ref,'creator','PATCH',profile(uid))).status,403);
+   assert.equal((await request(ref,uid,'PATCH',profile(uid))).status,403);
+   assert.equal((await request(ref,'creator','DELETE')).status,403);
+   assert.equal((await request(path('members/'+member('alice')),uid)).status,403);
+ }
+});
+
+test('account cleanup can discover own memberships and ownership but never enumerate another user',async()=>{
+ const query=(uid,collectionId,fieldPath,op,value)=>fetch(root+':runQuery',{
+   method:'POST',headers:{Authorization:'Bearer '+token(uid),'Content-Type':'application/json'},
+   body:JSON.stringify({structuredQuery:{
+     from:[{collectionId,allDescendants:collectionId==='members'}],
+     where:{fieldFilter:{field:{fieldPath},op,value:wire(value)}},
+     ...(collectionId==='members'?{orderBy:[{field:{fieldPath:'isActive'},direction:'ASCENDING'}]}:{})
+   }})
+ });
+ for(const id of ['alice','creator']){
+   for(const response of [await query(id,'members','userId','EQUAL',id),await query(id,'rooms','ownerIds','ARRAY_CONTAINS',id)])
+     assert.equal(response.status,200,await response.text());
+ }
+ assert.equal((await query('alice','members','userId','EQUAL','bob')).status,403);
+ assert.equal((await query('alice','rooms','ownerIds','ARRAY_CONTAINS','creator')).status,403);
+});

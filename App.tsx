@@ -32,7 +32,13 @@ export default function App() {
       setNotificationAppState(nextState);
       if (nextState === 'active' && previousAppState !== 'active') {
         void refreshPushToken();
-        void useBillTurnStore.getState().refreshRoomData().catch(() => undefined);
+        const state=useBillTurnStore.getState();
+        // Live listeners survive backgrounding. Only rebuild them after an error.
+        if (state.syncStatus==='error' || !state.financialReady) {
+          void state.refreshRoomData().catch(()=>undefined);
+        } else if (!state.financialRefreshing) {
+          void state.refreshFinancialData().catch(()=>undefined);
+        }
       }
       previousAppState = nextState;
     });

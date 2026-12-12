@@ -1,5 +1,9 @@
 # BillTurn Technical Stack
 
+## Phase 49 — Setup and access
+
+BillTurn 1.0.17 code 18. Android JobScheduler on API 24+, existing Google reauthentication, Firebase Auth and Firestore. Use existing icons, animations, sharing and keyboard events.
+
 ## Phase 48 — Launcher badge
 
 BillTurn 1.0.16 Android code 17. Use Android NotificationManager and expose the existing Expo Notifications dependency me.leolin:ShortcutBadger:1.1.22 for legacy launcher counters.

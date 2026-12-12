@@ -1,5 +1,14 @@
 # BillTurn TODO
 
+## Phase 49 — Setup and access
+
+- [x] 49.1 `done` — Traced existing flows.
+- [x] 49.2 `done` — Membership and account removal.
+- [x] 49.3 `done` — Update notifications.
+- [x] 49.4 `done` — Setup, sharing, profile and navigation.
+- [x] 49.5 `done` — TypeScript, 135 tests and 14 Firestore tests passed. Verified deployed rules, signed APK, Android startup and scheduled job registration. Offline QA covered setup, profile and keyboard. No real account deleted or future-version notification tested.
+- [ ] 49.6 `in progress` — Publish and verify.
+
 ## Phase 48 — Launcher badge
 
 - [x] 48.1 `done` — Found pending count reset on resume and inbox replay.

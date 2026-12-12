@@ -307,7 +307,8 @@ service cloud.firestore {
         allow create, update: if isMember(roomId) && memberId == roomId + '_' + uid()
           && request.resource.data.keys().hasOnly(['token'])
           && (request.resource.data.token == null || (request.resource.data.token is string && request.resource.data.token.size() > 0 && request.resource.data.token.size() <= 4096));
-        allow delete: if isMember(roomId) && memberId == roomId + '_' + uid();
+        allow delete: if isSignedIn() && (memberId == roomId + '_' + uid()
+          || (isOwner(roomId) && getAfter(/databases/$(database)/documents/rooms/$(roomId)/members/$(memberId)).data.get('removedAt', null) == request.time));
         allow list: if false;
       }
       match /members/{memberId} {
@@ -341,8 +342,21 @@ service cloud.firestore {
           && !request.resource.data.get('homeMode', false)
           && (isOwner(roomId) || request.resource.data.get('canManageHomeMode', true) == true);
 
+        // Immutable anonymous record preserves financial references without restoring access.
+        allow update: if isSignedIn()
+          && !resource.data.keys().hasAny(['removedAt'])
+          && memberId == roomId + '_' + resource.data.userId
+          && (resource.data.userId == uid() || isOwner(roomId))
+          && (!get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerIds.hasAny([resource.data.userId])
+            || (resource.data.userId == uid() && get(/databases/$(database)/documents/rooms/$(roomId)).data.get('isDeleted', false)))
+          && request.resource.data == {
+            'roomId': roomId, 'userId': resource.data.userId, 'joinedAt': resource.data.joinedAt,
+            'role': 'member', 'isActive': false, 'homeMode': false, 'displayName': 'Former member',
+            'gmail': '', 'avatarUrl': null, 'removedAt': request.time
+          };
+
         // Members can update their own profile, admins can update anyone
-        allow update: if (
+        allow update: if !resource.data.keys().hasAny(['removedAt']) && ((
           isOwner(roomId)
           && validMember(request.resource.data, roomId)
           && request.resource.data.userId == resource.data.userId
@@ -364,13 +378,13 @@ service cloud.firestore {
             .hasOnly(['displayName', 'gmail', 'avatarUrl', 'isActive', 'onboardedAt', 'dueRemindersEnabled'])
           && validMember(request.resource.data, roomId)
           && (!request.resource.data.keys().hasAny(['pushToken']) || (request.resource.data.pushToken is string && request.resource.data.pushToken.size() > 0 && request.resource.data.pushToken.size() <= 4096) || request.resource.data.pushToken == null)
-        );
+        ));
 
         allow update: if isMember(roomId) && memberId == roomId + '_' + uid()
           && resource.data.get('canManageHomeMode',true) == true
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['homeMode'])
           && request.resource.data.homeMode is bool;
-        allow delete: if isOwner(roomId) && !get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerIds.hasAny([resource.data.userId]);
+        allow delete: if !resource.data.keys().hasAny(['removedAt']) && isOwner(roomId) && !get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerIds.hasAny([resource.data.userId]);
       }
 
       // ------------------------------------------------------- foodCatalog ----
@@ -509,7 +523,7 @@ service cloud.firestore {
           && request.resource.data.get('details','') is string && request.resource.data.get('details','').size() <= 1000
           && (request.resource.data.action in ['Add Food Item','Update Member Name','Home Mode','Away Mode','Complete Task Turn']
             || (isAdmin(roomId) && request.resource.data.action in ['Update Food Item','Delete Food Item','Import Food Catalog','Delete Guest History','Create Task Rotation','Delete Task Rotation','Start New Season','Change Default Season','Delete Season','Update Room Rules','Update Room Settings'])
-            || (isOwner(roomId) && request.resource.data.action in ['Update Privacy Access','Update Role','Activate Member','Deactivate Member']));
+            || (isOwner(roomId) && request.resource.data.action in ['Update Privacy Access','Update Role','Activate Member','Deactivate Member','Remove Member']));
         // Owner may backfill only access metadata; audit content stays immutable.
         allow update: if isOwner(roomId) && request.resource.data.involvedMemberIds is list
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['involvedMemberIds']);

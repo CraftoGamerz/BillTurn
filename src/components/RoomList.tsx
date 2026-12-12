@@ -1,8 +1,9 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Share, Text, View} from 'react-native';
+import {ActivityIndicator, Text, View} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {Star, Share2, ChevronRight, RefreshCw} from 'lucide-react-native';
-import {defaultRoomKey, inviteBase} from '../services/roomPolicy';
+import {Star, ChevronRight, RefreshCw} from 'lucide-react-native';
+import {ShareLinks} from './ShareLinks';
+import {defaultRoomKey} from '../services/roomPolicy';
 import {useBillTurnStore} from '../store/useBillTurnStore';
 import {Room} from '../types';
 import {useAppTheme} from '../theme/useAppTheme';
@@ -55,10 +56,9 @@ export function RoomList({uid, onBack}:{uid:string; onBack:()=>void}) {
   const rows=rooms.filter(r=>(r.name||'').toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a,b)=>Number(b.id===preferred)-Number(a.id===preferred)||(a.name||'').localeCompare(b.name||''));
   return <View style={{marginBottom:16,gap:10}}>
-    {current && <Button variant="outline" title="Share room invite" icon={<Share2 size={17} color={palette.accent}/>}
-      onPress={async()=>{await Share.share({message:`Join ${current.name} on BillTurn\n${inviteBase}${current.id}\nRoom code: ${current.id}`});}}/>}
+    <ShareLinks/>
     <View style={{flexDirection:'row',alignItems:'center'}}>
-      <Text style={{flex:1,color:'#B0BDD7',fontSize:13,lineHeight:19}}>Star a room to open it on launch. Otherwise BillTurn opens your last room on this device.</Text>
+      <Text style={{flex:1,color:'#B0BDD7',fontSize:13,lineHeight:19}}>Star your default room.</Text>
       <AnimatedPressable accessibilityRole="button" accessibilityLabel="Refresh rooms" disabled={loading||!!pending}
         style={{width:44,height:44,alignItems:'center',justifyContent:'center'}} onPress={()=>reload(v=>v+1)}>
         {loading?<ActivityIndicator color={palette.accent}/>:<RefreshCw size={18} color={palette.accent}/>}

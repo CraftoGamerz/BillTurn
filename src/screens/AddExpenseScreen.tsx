@@ -1109,7 +1109,6 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
               <History size={15} color={themeColor("#C4BCFF")} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.smartPickTitle}>Suggested items</Text>
-                <Text style={styles.smartPickSub}>Based on past expenses</Text>
               </View>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.smartPickScroll} keyboardShouldPersistTaps="handled">
@@ -1129,7 +1128,6 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
                     {selected ? <Check size={14} color={themeColor("#74D6A3")} /> : <Plus size={14} color={themeColor("#8FBEFF")} />}
                   </View>
                   <Text numberOfLines={1} style={styles.smartPickMeta}>{food.category} · {currency}{food.defaultPrice ?? 0}</Text>
-                  <Text numberOfLines={2} style={styles.smartPickMeta}>{predictions.find(p=>p.food.id===food.id)?.reason}</Text>
                 </AnimatedPressable>;
               })}
             </ScrollView>
@@ -1598,7 +1596,6 @@ const baseStyles = StyleSheet.create({
   smartPickBlock: { marginTop: 16, marginBottom: 4 },
   smartPickHeader: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 8 },
   smartPickTitle: { color: '#F5F7FF', fontSize: 12, fontWeight: '700', letterSpacing: 0.15 },
-  smartPickSub: { color: '#9BAAC8', fontSize: 10, lineHeight: 14, marginTop: 1 },
   smartPickScroll: { gap: 8, paddingBottom: 2 },
   smartPick: { width: 142, minHeight: 62, paddingHorizontal: 10, paddingVertical: 9, borderRadius: 12, backgroundColor: '#121B32', borderWidth: 1, borderColor: '#293A5C', justifyContent: 'center' },
   smartPickSelected: { backgroundColor: 'rgba(91,79,219,0.2)', borderColor: '#8FBEFF' },
