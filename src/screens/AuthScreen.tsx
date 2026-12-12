@@ -1,3 +1,7 @@
+import {useNavigation,useRoute} from '@react-navigation/native';
+import {useReducedMotion} from 'react-native-reanimated';
+import {RoomList} from '../components/RoomList';
+import {roomCode} from '../services/roomPolicy';
 import { useAppTheme } from '../theme/useAppTheme';
 import React, { useState, useRef } from 'react';
 import {
@@ -26,31 +30,34 @@ export const AuthScreen: React.FC = () => {
   const signOut = useBillTurnStore((s) => s.signOut);
   const createRoom = useBillTurnStore((s) => s.createRoom);
   const joinRoom = useBillTurnStore((s) => s.joinRoom);
-  const getOwnedRooms = useBillTurnStore((s) => s.getOwnedRooms);
+  const navigation=useNavigation<any>();
+  const route=useRoute<any>();
+  const invite=route.params?.invite as string|undefined;
+  const current=useBillTurnStore(s=>s.currentRoom);
+  const reduced=useReducedMotion();
   const syncError = useBillTurnStore((s) => s.syncError);
   const findAndLoadUserRoom = useBillTurnStore((s) => s.findAndLoadUserRoom);
 
   const [roomNameInput, setRoomNameInput] = useState('');
   const [joinRoomIdInput, setJoinRoomIdInput] = useState('');
-  const [mode, setMode] = useState<'welcome' | 'create' | 'join'>('welcome');
+  const [mode, setMode] = useState<'welcome' | 'signup' | 'create' | 'join'>(user&&invite?'join':'welcome');
   const [isLoading, setIsLoading] = useState(false);
-  const [ownedRooms, setOwnedRooms] = useState<any[]>([]);
+
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const signingIn = useRef(false);
+  const submitting = useRef(false);
 
   React.useEffect(() => {
     initGoogleSignIn();
   }, []);
 
-  React.useEffect(() => {
-    if ((mode === 'join' || mode === 'create') && user) getOwnedRooms().then(setOwnedRooms).catch(() => setOwnedRooms([]));
-  }, [mode, user, getOwnedRooms]);
-
+  React.useEffect(()=>{
+    if (user && invite) {setJoinRoomIdInput(invite);setMode('join');}
+  },[invite,route.params?.request,user?.uid]);
   const switchMode = (newMode: typeof mode) => {
-    Animated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: true }).start(() => {
-      setMode(newMode);
-      Animated.timing(fadeAnim, { toValue: 1, duration: 200, useNativeDriver: true }).start();
-    });
+    setMode(newMode);
+    fadeAnim.setValue(reduced?1:0.6);
+    if (!reduced) Animated.timing(fadeAnim,{toValue:1,duration:160,useNativeDriver:true}).start();
   };
 
   const handleGoogleSignIn = async () => {
@@ -79,13 +86,15 @@ export const AuthScreen: React.FC = () => {
       Alert.alert('Please sign up', 'Please sign in with Google first to create a room.');
       return;
     }
-    if (!roomNameInput.trim()) return;
+    if (!roomNameInput.trim() || submitting.current) return;
+    submitting.current=true;
     try {
       setIsLoading(true);
       await createRoom(roomNameInput.trim());
     } catch (error: any) {
       Alert.alert('Error', formatError(error));
     } finally {
+      submitting.current=false;
       setIsLoading(false);
     }
   };
@@ -95,16 +104,21 @@ export const AuthScreen: React.FC = () => {
       Alert.alert('Please sign up', 'Please sign in with Google first to join a room.');
       return;
     }
-    if (!joinRoomIdInput.trim()) return;
+    if (!joinRoomIdInput.trim() || submitting.current) return;
+    submitting.current=true;
     try {
       setIsLoading(true);
-      const success = await joinRoom(joinRoomIdInput.trim());
+      const code=roomCode(joinRoomIdInput);
+      if(!code){Alert.alert('Invalid invite','Paste the full BillTurn link or room code.');return;}
+      if(current?.id===code){navigation.goBack();return;}
+      const success = await joinRoom(code);
       if (!success) {
         Alert.alert('Error', 'Room not found or could not join');
       }
     } catch (error: any) {
       Alert.alert('Error', formatError(error));
     } finally {
+      submitting.current=false;
       setIsLoading(false);
     }
   };
@@ -129,7 +143,9 @@ export const AuthScreen: React.FC = () => {
         keyboardShouldPersistTaps="always"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.heroSection}>
+        {current ? <AnimatedPressable accessibilityRole="button" accessibilityLabel="Back to room" style={[styles.backBtn,{minHeight:44}]} onPress={()=>navigation.goBack()} disabled={isLoading}>
+          <ChevronLeft size={20} color={themeColor('#C4BCFF')}/><Text numberOfLines={1} style={styles.backText}>{current.name}</Text>
+        </AnimatedPressable> : <View style={styles.heroSection}>
           <View style={styles.logoContainer}>
             <Image source={APP_ICON} style={styles.logo} />
           </View>
@@ -137,9 +153,15 @@ export const AuthScreen: React.FC = () => {
           <Text style={styles.tagline}>
             Split bills, settle balances and share chores.
           </Text>
-        </View>
+        </View>}
 
         <Animated.View style={[styles.animatedCard, { opacity: fadeAnim }]}>
+          {mode==='signup' && <Card style={styles.card}>
+            <Text style={styles.cardTitle}>Create your account</Text>
+            <Text style={styles.cardSub}>Choose a Google account to sign up. BillTurn uses your name and profile photo in rooms you join. Room members can see your account email.</Text>
+            <Button title="Sign up with Google" disabled={isLoading} onPress={handleGoogleSignIn}/>
+            <Button title="Already registered? Sign in" variant="outline" disabled={isLoading} style={{marginTop:10}} onPress={()=>switchMode('welcome')}/>
+          </Card>}
           {mode === 'welcome' && (
             <Card style={styles.card}>
               <Text style={styles.cardTitle}>{user ? 'Your rooms' : 'Sign in'}</Text>
@@ -153,17 +175,18 @@ export const AuthScreen: React.FC = () => {
                 <Button title="Retry connection" variant="outline" onPress={() => { void findAndLoadUserRoom(user.uid); }} disabled={isLoading} />
               </View>}
 
-              <Button
+              {user && <RoomList key={user.uid} uid={user.uid} onBack={()=>navigation.goBack()}/>}
+              {!current && <Button
                 title={user ? 'Switch account' : 'Continue with Google'}
                 onPress={handleGoogleSignIn}
                 icon={<LogIn size={18} color={themeColor("#FFFFFF")} />}
                 style={user ? styles.secondaryBtn : styles.primaryBtn}
                 disabled={isLoading}
-              />
-
-              <View style={styles.dividerRow}>
+              />}
+              {!user && <Button title="Create an account" variant="outline" disabled={isLoading} onPress={()=>switchMode('signup')}/>}
+              {user && <><View style={styles.dividerRow}>
                 <View style={styles.line} />
-                <Text style={styles.orText}>Rooms</Text>
+                <Text style={styles.orText}>Add a room</Text>
                 <View style={styles.line} />
               </View>
 
@@ -188,7 +211,7 @@ export const AuthScreen: React.FC = () => {
                   <Text style={styles.optionTitle}>Join room</Text>
                   <ChevronRight size={18} color={themeColor('#B0BDD7')} />
                 </AnimatedPressable>
-              </View>
+              </View></>}
             </Card>
           )}
 
@@ -200,7 +223,7 @@ export const AuthScreen: React.FC = () => {
               </AnimatedPressable>
               <Text style={styles.cardTitle}>Create a room</Text>
               <Input
-                label="Room or Household Name"
+                label="Room name" maxLength={64}
                 placeholder="e.g. Flat 402 Silicon Mess"
                 value={roomNameInput}
                 onChangeText={setRoomNameInput}
@@ -211,12 +234,7 @@ export const AuthScreen: React.FC = () => {
                 onPress={handleCreateRoom}
                 disabled={!roomNameInput.trim() || isLoading}
               />
-              {user && ownedRooms.length > 0 && (
-                <View style={styles.ownedRooms}>
-                  <Text style={styles.ownedLabel}>Your rooms</Text>
-                  {ownedRooms.map((room) => <AnimatedPressable key={room.id} style={styles.ownedRoom} onPress={async () => { try { setIsLoading(true); const success = await joinRoom(room.id); if (!success) Alert.alert('Error', 'This room is no longer available.'); } finally { setIsLoading(false); } }} scaleTo={0.96}><View><Text style={styles.ownedName}>{room.name}</Text><Text style={styles.ownedId}>{room.id}</Text></View><Text style={styles.ownedRole}>ADMIN</Text></AnimatedPressable>)}
-                </View>
-              )}
+
             </Card>
           )}
 
@@ -227,15 +245,16 @@ export const AuthScreen: React.FC = () => {
                 <Text style={styles.backText}>Back</Text>
               </AnimatedPressable>
               <Text style={styles.cardTitle}>Join a room</Text>
+              <Text style={styles.cardSub}>Confirm the code with your host. Joining shares your name, photo and email with room members.</Text>
               <Input
-                label="Enter Room ID"
-                placeholder="e.g. room_1723012345"
+                label="Invite link or room code" autoCapitalize="none" maxLength={240}
+                placeholder="Paste a link or code"
                 value={joinRoomIdInput}
                 onChangeText={setJoinRoomIdInput}
                 editable={!isLoading}
               />
               <Button
-                title="Join room"
+                title={current?.id===roomCode(joinRoomIdInput)?"Return to room":"Join room"}
                 onPress={handleJoinRoom}
                 disabled={!joinRoomIdInput.trim() || isLoading}
               />

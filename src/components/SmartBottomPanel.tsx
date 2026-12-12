@@ -6,7 +6,7 @@ import Animated, { Easing, runOnJS, useAnimatedStyle, useDerivedValue, useReduce
 import { useAppTheme } from '../theme/useAppTheme';
 import { shouldCollapsePanel } from '../services/panelGesture';
 const PanelContext = createContext<{touchScrollY: SharedValue<number>; rootScrollY: SharedValue<number>; pan: ReturnType<typeof Gesture.Pan>}|null>(null);
-export function usePanelBackdrop() { return useSharedValue(0); }
+export function usePanelBackdrop() { return useSharedValue(1); }
 export function PanelBackdrop({progress}:{progress:SharedValue<number>}) {
  const fade=useAnimatedStyle(()=>({opacity:1-progress.value}));
  return <Animated.View pointerEvents="none" style={[{position:'absolute',top:0,bottom:0,left:0,right:0,backgroundColor:'rgba(0,0,0,0.6)'},fade]} />;
@@ -36,12 +36,18 @@ export const PanelKeyboardScrollView=trackedScroll(KeyboardAwareScrollView);
 export function SmartBottomPanel({ children, style, onClose, disabled = false, visible=true, progress }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onClose: () => void; disabled?: boolean; visible?:boolean; progress?:SharedValue<number> }) {
  const { palette } = useAppTheme();
  const reducedMotion=useReducedMotion();
- const y=useSharedValue(reducedMotion?0:32),height=useSharedValue(500),closing=useSharedValue(false),touchScrollY=useSharedValue(0);
+ const y=useSharedValue(0),height=useSharedValue(0),entrance=useSharedValue(reducedMotion?0:1),closing=useSharedValue(false),touchScrollY=useSharedValue(0);
  const startX=useSharedValue(0),startY=useSharedValue(0),rootScrollY=useSharedValue(0);
  const shown=useRef(visible);shown.current=visible;
  const resetTimer=useRef<ReturnType<typeof setTimeout>>();
  useEffect(()=>()=>{clearTimeout(resetTimer.current);},[]);
- useEffect(()=>{if(visible){closing.value=false;touchScrollY.value=0;rootScrollY.value=0;y.value=reducedMotion?0:32;y.value=withTiming(0,{duration:220,easing:Easing.out(Easing.cubic),reduceMotion:ReduceMotion.System});}},[visible,reducedMotion]);
+ useEffect(()=>{
+  if (!visible) {
+   clearTimeout(resetTimer.current);
+   height.value=0; entrance.value=reducedMotion?0:1;
+   closing.value=false; touchScrollY.value=0; rootScrollY.value=0; y.value=0;
+  }
+ },[visible,reducedMotion]);
  const finish=useCallback(()=>{
   Keyboard.dismiss();clearTimeout(resetTimer.current);
   // Navigation may veto closing to protect an unsaved draft. Restore only if still visible/mounted.
@@ -54,7 +60,7 @@ export function SmartBottomPanel({ children, style, onClose, disabled = false, v
   if(shouldCollapsePanel(distance,velocity,height.value)){
    closing.value=true;
    y.value=withTiming(height.value,{duration:180,reduceMotion:ReduceMotion.System},done=>{if(done)runOnJS(finish)();});
-  }else y.value=withSpring(0,{damping:24,stiffness:260,velocity,reduceMotion:ReduceMotion.System});
+  }else y.value=withSpring(0,{damping:30,stiffness:280,overshootClamping:true,velocity,reduceMotion:ReduceMotion.System});
  };
  const pan=Gesture.Pan().enabled(!disabled).manualActivation(true)
   .onTouchesDown(e=>{const t=e.allTouches[0];if(!t)return;startX.value=t.absoluteX;startY.value=t.absoluteY;})
@@ -65,15 +71,26 @@ export function SmartBottomPanel({ children, style, onClose, disabled = false, v
   })
   .onUpdate(e=>{if(!closing.value)y.value=Math.max(0,e.absoluteY-startY.value);})
   .onEnd(e=>settle(y.value,e.velocityY))
-  .onFinalize((_e,success)=>{if(!success&&!closing.value)y.value=withSpring(0,{damping:24,stiffness:260});});
+  .onFinalize((_e,success)=>{if(!success&&!closing.value&&y.value>0)y.value=withSpring(0,{damping:30,stiffness:280,overshootClamping:true,reduceMotion:ReduceMotion.System});});
  const handle=Gesture.Pan().enabled(!disabled).activeOffsetY([-8,8]).failOffsetX([-20,20])
   .onBegin(e=>{startY.value=e.absoluteY;})
   .onUpdate(e=>{if(!closing.value)y.value=Math.max(0,e.absoluteY-startY.value);})
   .onEnd(e=>settle(y.value,e.velocityY))
-  .onFinalize((_e,success)=>{if(!success&&!closing.value)y.value=withSpring(0,{damping:24,stiffness:260});});
- useDerivedValue(()=>{if(progress)progress.value=Math.max(0,Math.min(1,y.value/Math.max(1,height.value)));});
- const animated=useAnimatedStyle(()=>{const fraction=Math.max(0,Math.min(1,y.value/Math.max(1,height.value)));return {transform:[{translateY:y.value}],shadowOpacity:0.2*(1-fraction),elevation:8*(1-fraction)};});
- return <Animated.View onLayout={e=>{height.value=e.nativeEvent.layout.height;}} style={[style,animated]}>
+  .onFinalize((_e,success)=>{if(!success&&!closing.value&&y.value>0)y.value=withSpring(0,{damping:30,stiffness:280,overshootClamping:true,reduceMotion:ReduceMotion.System});});
+ useDerivedValue(()=>{
+  if(progress)progress.value=Math.min(1,entrance.value+y.value/Math.max(1,height.value));
+ });
+ const animated=useAnimatedStyle(()=>({
+  opacity:height.value>0?1:0,
+  transform:[{translateY:y.value+height.value*entrance.value}],
+ }));
+ return <Animated.View key={visible?'open':'closed'} onLayout={e=>{
+   const measured=e.nativeEvent.layout.height;
+   if(!shown.current||measured<=0)return;
+   const first=height.value===0;
+   height.value=measured;
+   if(first)entrance.value=withTiming(0,{duration:290,easing:Easing.out(Easing.cubic),reduceMotion:ReduceMotion.System});
+  }} style={[style,animated]}>
   <GestureHandlerRootView style={{flexGrow:1,flexShrink:1}}>
   <PanelContext.Provider value={{touchScrollY,rootScrollY,pan}}>
    <GestureDetector gesture={handle}><Pressable disabled={disabled} onPress={finish} accessibilityRole="button" accessibilityLabel="Close panel; or drag down" style={{height:36,alignItems:'center',justifyContent:'center'}}><View style={{width:42,height:4,borderRadius:2,backgroundColor:palette.border}} /></Pressable></GestureDetector>

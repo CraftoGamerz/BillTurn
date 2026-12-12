@@ -1,5 +1,15 @@
 # BillTurn Product Requirements
 
+## Phase 46 — Rooms and invitations
+
+Google signup, multiple active memberships, device-specific default, confirmed link joins, faster item selection and transitions, richer seasonal colors, optional automatic checks and release history. Keep room permissions, balances, draft isolation and manual releases intact.
+
+Include smooth rolling expense disclosure and bottom-up sheet and Settings motion.
+
+46.3 Remove the Home live time badge and skeleton placeholder. Retain offline and error feedback.
+
+Keep navigation responsive on large ledgers without changing totals or payment order.
+
 ## Phase 45 — GitHub updates
 
 Provide GitHub version control and an optional Android update with release highlights. Protect private files and preserve signing identity. Remove the overlapping Home add shortcut while retaining both direct actions.

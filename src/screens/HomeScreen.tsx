@@ -5,7 +5,7 @@ import React, { useMemo, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Plus, WalletCards, Activity, AlertTriangle } from 'lucide-react-native';
+import { Plus, WalletCards, AlertTriangle } from 'lucide-react-native';
 import { FadeInView } from '../components/FadeInView';
 import { useBillTurnStore } from '../store/useBillTurnStore';
 import { Card } from '../components/Card';
@@ -32,10 +32,7 @@ export const HomeScreen: React.FC = () => {
   const seasons = useBillTurnStore((state) => state.seasons);
   const viewingSeasonId = useBillTurnStore((state) => state.viewingSeasonId);
   const syncStatus = useBillTurnStore((state) => state.syncStatus);
-  const lastSyncedAt = useBillTurnStore((state) => state.lastSyncedAt);
   const syncError = useBillTurnStore((state) => state.syncError);
-  const financialRefreshing=useBillTurnStore(s=>s.financialRefreshing);
-  const financialError=useBillTurnStore(s=>s.financialError);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [trendScope, setTrendScope] = useState<'room' | 'personal'>('personal');
@@ -66,10 +63,6 @@ export const HomeScreen: React.FC = () => {
   const { net } = useMemo(()=>calculateMemberNet(expenses,memberId,payments),[expenses,memberId,payments]);
 
   const totalSeasonSpend = useMemo(() => activeExpenses.reduce((sum, expense) => sum + expense.total, 0), [activeExpenses]);
-  const syncColor = syncStatus === 'live' ? themeColor("#8FBEFF") : syncStatus === 'offline' ? themeColor("#E8C57D") : syncStatus === 'error' ? themeColor("#FB7185") : themeColor("#B0BDD7");
-  const syncLabel = financialRefreshing ? 'Updating…' : financialError ? 'Saved view' : syncStatus === 'live'
-    ? `Live${lastSyncedAt ? ` · ${new Date(lastSyncedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : ''}`
-    : syncStatus === 'offline' ? 'Offline cache' : syncStatus === 'error' ? 'Sync issue' : 'Connecting';
   const pendingApprovals = useMemo(() => payments.filter((payment) => payment.status === 'pending' && payment.toMemberId === currentMember?.id), [payments, currentMember?.id]);
   const pendingApprovalTotal = useMemo(() => pendingApprovals.reduce((sum, payment) => sum + payment.amount, 0), [pendingApprovals]);
   const hasSentPendingPayment = useMemo(() => payments.some(p => p.status === 'pending' && p.fromMemberId === currentMember?.id), [payments, currentMember?.id]);
@@ -121,12 +114,9 @@ export const HomeScreen: React.FC = () => {
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text accessibilityRole="header" numberOfLines={2} style={styles.greeting}>{room?.name || 'Your room'}</Text>
           </View>
-          <View style={[styles.syncBadge, syncStatus === 'offline' && styles.syncBadgeOffline, syncStatus === 'error' && styles.syncBadgeError]} accessibilityRole="text" accessibilityLabel={`Room sync status: ${syncLabel}`}>
-            <Activity size={13} color={syncColor} />
-            <Text style={[styles.syncText, { color: syncColor }]} numberOfLines={1}>{syncLabel}</Text>
-          </View>
         </View></FadeInView>
 
+        {syncStatus === 'offline' && <Text style={{color:themeColor('#FDE68A'),marginBottom:12}}>Offline · Showing saved balances</Text>}
         {syncStatus === 'error' && syncError && <View style={styles.syncIssueBanner}><Text style={styles.syncIssueTitle}>Room sync paused</Text><Text style={styles.syncIssueText} numberOfLines={2}>{syncError}</Text></View>}
         {room && room.privacySchemaVersion !== 1 && <Card><Text style={{ color: themeColor("#FDE68A"), lineHeight: 20 }}>Legacy history needs a privacy upgrade by the server owner. Older entries may be hidden until it finishes. Pause new expenses and payments during migration.</Text></Card>}
 
@@ -181,10 +171,6 @@ const baseStyles = StyleSheet.create({
   heroHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 16 },
   greeting: { color: '#F5F7FF', fontSize: 26, letterSpacing: -0.5, lineHeight: 32, fontWeight: '700', marginTop: 3 },
   heroSub: { color: '#DBE3F7', fontSize: 14, fontWeight: '600', marginBottom: 10 },
-  syncBadge: { minHeight: 28, maxWidth: 114, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 6, borderRadius: 6 },
-  syncBadgeOffline: { backgroundColor: 'rgba(232, 197, 125, 0.08)', borderColor: 'rgba(232, 197, 125, 0.28)' },
-  syncBadgeError: { backgroundColor: 'rgba(251,113,133,0.08)', borderColor: 'rgba(251,113,133,0.3)' },
-  syncText: { color: '#8FBEFF', fontSize: 12, fontWeight: '500' },
   syncIssueBanner: { marginTop: -6, marginBottom: 12, paddingHorizontal: 11, paddingVertical: 9, borderRadius: 11, backgroundColor: 'rgba(251,113,133,0.08)', borderWidth: 1, borderColor: 'rgba(251,113,133,0.28)' },
   syncIssueTitle: { color: '#FDA4AF', fontSize: 11, fontWeight: '700' },
   syncIssueText: { color: '#A98994', fontSize: 10, lineHeight: 14, marginTop: 2 },

@@ -16,7 +16,10 @@ interface ActionCenterSheetProps {
 }
 
 /** Derived attention items only: no extra notification/read-state or ledger is persisted. */
-export const ActionCenterSheet: React.FC<ActionCenterSheetProps> = ({ visible, onClose }) => {
+export const ActionCenterSheet: React.FC<ActionCenterSheetProps> = props =>
+  props.visible ? <OpenActionCenter {...props} /> : null;
+
+const OpenActionCenter: React.FC<ActionCenterSheetProps> = ({ visible, onClose }) => {
   const { styles, color: themeColor } = useAppTheme(baseStyles);
   const panelProgress = usePanelBackdrop();
 

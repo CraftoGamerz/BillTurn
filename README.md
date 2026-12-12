@@ -4,9 +4,15 @@ BillTurn tracks shared room expenses, individual shares, outstanding dues, payme
 
 [Download the latest Android release](https://github.com/CraftoGamerz/BillTurn/releases/latest)
 
+## Rooms and invitations
+
+Use Google to sign up or sign in. Open **More → My rooms** to switch, create, join, or share a room. The star marks the default for this account on the current device. Clear it to use the last room. Switching keeps membership in the other rooms.
+
+Shared invites open a GitHub Pages landing page at https://craftogamerz.github.io/BillTurn/ with the code in the URL fragment. Share the code only with people you want to invite. The page opens BillTurn on Android or lets the recipient copy the code and install the app. Confirm the invite inside BillTurn.
+
 ## Getting updates
 
-Install v1.0.13 manually if you have an earlier build. From v1.0.13 onward BillTurn checks GitHub at launch or on return, at most once every six hours after a successful check. Choose **Later** to hide that version until you check manually under **Settings → App updates**.
+Install v1.0.13 manually if you have an earlier build. From v1.0.13 onward BillTurn checks GitHub at launch or on return, at most once every six hours after a successful check. Starting with 1.0.14, automatic checks can be disabled in Settings. Choose **Later** to hide that version until you check manually under **Settings → App updates**.
 
 Choose **Update** to download the APK. Android may ask you to allow installs from BillTurn. Return to BillTurn and tap **Install**, then confirm the Android prompt. The installer checks the APK digest, application ID, version and signing certificate. Keep the original signing key for every update.
 

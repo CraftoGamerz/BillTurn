@@ -1,5 +1,13 @@
 # BillTurn Implementation Plan
 
+## Phase 46 — Rooms and invitations
+
+46.1 Inspect auth, sync, picker and releases. 46.2 Build room selection, signup and invite flow with membership tests. 46.3 After room changes, optimize picker, transitions, seasons and update controls. 46.4 Run checks, build and verify signed APK. 46.4a After the initial build, reduce tab and ledger work, compare results and rebuild. 46.5 Push main, verify invite landing and publish verified release.
+
+Include expense roll and member sheet motion in 46.3.
+
+46.3 Remove the Home live time badge and skeleton placeholder. Retain offline and error feedback.
+
 ## Phase 45 — GitHub updates
 
 45.1 Verify repo and identity. 45.2 After verification, add release checks, installer, Settings and Home correction. 45.3 Test and build signed release. 45.4 Audit public source, commit and push main under CraftoGamerz. Publish release only if requested.

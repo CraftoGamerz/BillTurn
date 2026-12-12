@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { useAppTheme } from '../theme/useAppTheme';
+import Svg,{Defs,RadialGradient,Stop,Rect} from 'react-native-svg';
+import { useSeasonTheme, useAppTheme } from '../theme/useAppTheme';
 import { attentionCount as countAttention } from '../services/attentionPolicy';
 import { View, Text, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bell, MoreHorizontal } from 'lucide-react-native';
+import { Sun, Snowflake, Bell, MoreHorizontal } from 'lucide-react-native';
 import { AnimatedPressable } from './AnimatedPressable';
 import {HomeModeControl} from './HomeModeControl';
 import { MoreMenuSheet } from './MoreMenuSheet';
@@ -14,6 +15,7 @@ import { useBillTurnStore } from '../store/useBillTurnStore';
 export const TopBar: React.FC = () => {
   const {styles,palette} = useAppTheme(baseStyles);
   const insets = useSafeAreaInsets();
+  const season=useSeasonTheme();
   const [menuVisible, setMenuVisible] = useState(false);
   const [actionCenterVisible, setActionCenterVisible] = useState(false);
   const member = useBillTurnStore((state) => state.currentMember);
@@ -25,7 +27,19 @@ export const TopBar: React.FC = () => {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.inner}>
-        <Text style={styles.brand} numberOfLines={1}>BillTurn</Text>
+        {season==='Summer' && <View pointerEvents="none" style={{position:'absolute',left:0,top:0,bottom:0,width:'100%',overflow:'hidden'}}>
+          <Svg height="100%" width="100%">
+            <Defs><RadialGradient id="sunlight" cx="36%" cy="48%" rx="60%" ry="190%">
+              <Stop offset="0" stopColor="#FFBD42" stopOpacity={0.32}/><Stop offset="0.48" stopColor="#FF702E" stopOpacity={0.14}/><Stop offset="1" stopColor="#FC5420" stopOpacity={0}/>
+            </RadialGradient></Defs>
+            <Rect width="100%" height="100%" fill="url(#sunlight)"/>
+          </Svg>
+        </View>}
+        <View style={{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',gap:10}}>
+          <Text style={styles.brand} numberOfLines={1} adjustsFontSizeToFit>BillTurn</Text>
+          {season==='Summer' && <Sun size={22} color={palette.accent} fill="#FFB638"/>}
+          {season==='Winter' && <Snowflake size={20} color={palette.accent}/>}
+        </View>
         <View style={styles.actions}>
           <HomeModeControl compact />
           <AnimatedPressable

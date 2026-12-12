@@ -1,5 +1,11 @@
 # BillTurn Technical Stack
 
+## Phase 46 — Rooms and invitations
+
+BillTurn 1.0.14 Android code 15. Existing Google/Firebase auth, collectionGroup members index, AsyncStorage, native Linking and Share. GitHub Pages on main /docs for invite fallback, custom Android billturn://join/CODE. No new packages.
+
+Use local snapshot indexes and weakly keyed stylesheet reuse with existing TypeScript and React Native.
+
 ## Phase 45 — GitHub updates
 
 BillTurn 1.0.13 Android 14 (versionCode), existing Expo FileSystem, Kotlin React Native bridge and AndroidX FileProvider. GitHub Releases for CraftoGamerz/BillTurn, main branch. No token in app.

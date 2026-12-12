@@ -5,7 +5,7 @@ import {validateExpense} from '../functions/server';
 import {financialSummary} from '../src/services/financialSummary';
 import {buildHistoryCsv} from '../src/services/csvExport';
 import {paymentPlan} from '../src/services/settlementPolicy';
-import {calculatePendingDebtsBetweenMembers} from '../src/services/waterfallService';
+import {buildDebtLookup,calculatePendingDebtsBetweenMembers} from '../src/services/waterfallService';
 import {csvSaveWorkflow} from '../src/services/csvSaveWorkflow';
 import {Expense,ExpenseItem,Member,Room} from '../src/types';
 const line=(name:string,amount:number,consumers:string[],payers:{memberId:string;amount:number}[]):ExpenseItem=>({name,foodId:null,basePrice:amount,amountMode:'split-total',consumers:consumers.map(memberId=>({memberId,extraAmount:0})),payerAllocations:payers});
@@ -74,4 +74,17 @@ test('first payer choice replaces implicit self; later choices toggle multiple p
  assert.deepEqual(selectItemPayer(['A'],'A',true),['A']);
  assert.deepEqual(selectItemPayer(['A'],'A',false),[]);
  assert.deepEqual(selectItemPayer(['A','B'],'C',false),['A','B','C']);
+});
+
+test('batch dues match individual debts after edits, offsets, credits and replays',()=>{
+ const e=make([line('Meal',400,['A','B','C','D'],[{memberId:'A',amount:250},{memberId:'B',amount:150}])]);
+ const reverse={...make([line('Taxi',50,['A'],[{memberId:'C',amount:50}])]),id:'taxi'};
+ const payment={id:'p',status:'approved',fromMemberId:'C',toMemberId:'A',createdAt:10,amount:66,allocations:[{expenseId:e.id,allocatedAmount:60}],offsetAllocations:[{expenseId:'taxi',allocatedAmount:15}],creditAmount:6} as import('../src/types').Payment;
+ const payments=[payment,payment,{...payment,id:'request',status:'pending' as const}];
+ for(const expenses of [[reverse,e,e],[e,reverse],[reverse],[]]){
+   const lookup=buildDebtLookup(expenses,payments);
+   for(const a of members)for(const b of members){
+     assert.deepEqual(lookup(a.id,b.id),calculatePendingDebtsBetweenMembers(expenses,payments,a.id,b.id));
+   }
+ }
 });

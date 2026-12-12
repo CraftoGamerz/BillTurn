@@ -9,7 +9,7 @@ import { useBillTurnStore } from '../store/useBillTurnStore';
 import { AnimatedPressable } from './AnimatedPressable';
 import { Avatar } from './Avatar';
 import {
-  CheckSquare, Shield, Settings2, Copy, LogOut, Check, ChevronRight, X,
+  Building2, CheckSquare, Shield, Settings2, Copy, LogOut, Check, ChevronRight, X,
 } from 'lucide-react-native';
 import * as Clipboard from 'expo-clipboard';
 
@@ -60,6 +60,7 @@ export const MoreMenuSheet: React.FC<MoreMenuSheetProps> = ({ visible, onClose }
   ]);
 
   const menuItems = [
+    { label: 'My rooms', icon: Building2, screen: 'Rooms' },
     { label: 'Settings', icon: Settings2, screen: 'Settings' },
     { label: 'Tasks', icon: CheckSquare, screen: 'Tasks' },
     ...(isAdmin ? [{ label: 'Room admin', icon: Shield, screen: 'Admin' }] : []),

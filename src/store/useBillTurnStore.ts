@@ -37,6 +37,13 @@ import { useToastStore } from '../components/Toast';
 import { clearRoomPushToken, notifyTaskDue, syncRoomPushToken, resetPushRegistration } from '../services/notifications';
 import { countScheduledDays } from '../services/taskRotation';
 
+import { activeRoomIds, defaultRoomKey, roomCode } from '../services/roomPolicy';
+
+async function forgetRoom(uid:string, roomId:string) {
+  for (const key of [defaultRoomKey(uid), lastRoomKey(uid)]) {
+    if (await AsyncStorage.getItem(key) === roomId) await AsyncStorage.removeItem(key);
+  }
+}
 const lastRoomKey = (uid: string) => `billturn:last-room:${uid}`;
 let subscriptionEpoch = 0;
 let identityEpoch = 0;
@@ -80,6 +87,8 @@ interface BillTurnState {
   joinRoom: (roomId: string) => Promise<boolean>;
   leaveRoom: () => Promise<void>;
   getOwnedRooms: () => Promise<Room[]>;
+  listMyRooms: () => Promise<Room[]>;
+  switchRoom: (roomId: string) => Promise<void>;
   deleteRoom: (roomId: string) => Promise<void>;
   loadRoomData: (roomId: string, reconnect?: boolean) => void;
   refreshRoomData: () => Promise<void>;
@@ -297,6 +306,12 @@ export const useBillTurnStore = create<BillTurnState>((set, get) => ({
 
   loadRoomData: (roomId, reconnect = false) => {
     const retained=get();
+    if (retained.currentRoom && retained.currentRoom.id !== roomId) {
+      resetPushRegistration();
+      if (retained.currentMember?.pushToken) {
+        void persistPushToken(retained.currentRoom.id, retained.currentMember.id, null).catch(()=>undefined);
+      }
+    }
     const keepVerified=reconnect&&retained.currentRoom?.id===roomId&&retained.financialReady&&!!retained.currentMember?.isActive;
     const retainedAccessKey=keepVerified?`${retained.currentMember!.id}:${canViewAllHistory(retained.currentRoom,retained.currentMember)}`:'';
     roomLookupEpoch++;
@@ -318,6 +333,12 @@ export const useBillTurnStore = create<BillTurnState>((set, get) => ({
     const roomUser = get().user;
     if (roomUser) AsyncStorage.setItem(lastRoomKey(roomUser.uid), roomId).catch(() => undefined);
 
+    const unavailable = () => {
+      if (epoch !== subscriptionEpoch) return;
+      if (roomUser) void forgetRoom(roomUser.uid,roomId).catch(()=>undefined);
+      get().clearRoom();
+      useToastStore.getState().show('Room unavailable. Choose another room.', 'error');
+    };
     const health: Record<string, ListenerHealth> = Object.fromEntries(['Room', 'Members', 'expenses', 'payments', 'auditLogs', 'Tasks', 'Food catalog', 'Sessions'].map(scope => [scope, 'connecting']));
     const errors: Record<string, string> = {};
     const markSnapshot = (scope: string, snapshot: any) => {
@@ -335,7 +356,7 @@ export const useBillTurnStore = create<BillTurnState>((set, get) => ({
       const revoked = revokedAccessScope(scope, error);
       if(invalidSession(error)||String(error?.code).includes('unauthenticated')) { get().clearRoom(); return; }
       if (['Room', 'expenses', 'payments', 'Sessions'].includes(scope)) set({ financialRefreshing:false, financialError:formatError(error) });
-      if (revoked === 'room') get().clearRoom();
+      if (revoked === 'room') { unavailable(); return; }
       if (revoked === 'financial') set({ expenses: [], payments: [], auditLogs: [], financialReady:false, financialRefreshing:false, financialError:formatError(error) });
       if (String(error?.code).includes('permission-denied')) {
         if (scope === 'Tasks') set({ tasks: [] });
@@ -397,7 +418,7 @@ export const useBillTurnStore = create<BillTurnState>((set, get) => ({
         const revisionChanged = (get().currentRoom as any)?.financialRevision !== data.financialRevision;
         const defaultChanged=get().currentRoom?.activeSeasonId!==data.activeSeasonId;
         if (data.isDeleted) {
-          get().clearRoom(); // Force out if room is deleted
+          unavailable();
           return;
         }
         set((state) => {
@@ -417,7 +438,7 @@ export const useBillTurnStore = create<BillTurnState>((set, get) => ({
       } else if (!doc.metadata?.fromCache) {
         // Room doc is gone (hard-deleted) — sign out instead of lingering in a
         // half-loaded state while the subcollection listeners drain to empty.
-        get().clearRoom();
+        unavailable();
       }
     }, (error: any) => markSyncError('Room', error));
 
@@ -448,7 +469,7 @@ export const useBillTurnStore = create<BillTurnState>((set, get) => ({
           }
         } else {
           // An empty local cache is not proof that membership was revoked.
-          if (!snap.metadata?.fromCache) get().clearRoom();
+          if (!snap.metadata?.fromCache) unavailable();
           return;
         }
       }
@@ -500,7 +521,7 @@ export const useBillTurnStore = create<BillTurnState>((set, get) => ({
       return;
     }
     try {
-      const savedRoomId = await AsyncStorage.getItem(lastRoomKey(uid));
+      const savedRoomId = await AsyncStorage.getItem(defaultRoomKey(uid)) || await AsyncStorage.getItem(lastRoomKey(uid));
       if (!current()) return;
       if (savedRoomId) {
         // Room/member listeners already receive native cached metadata and then
@@ -513,17 +534,13 @@ export const useBillTurnStore = create<BillTurnState>((set, get) => ({
         .collectionGroup('members')
         .where('userId', '==', uid)
         .where('isActive', '==', true)
-        .limit(1)
         .get());
 
       if (!current()) return;
-      if (!querySnap.empty) {
-        const memberData = querySnap.docs[0].data();
-        const roomId = memberData.roomId;
-        if (roomId) {
-          get().loadRoomData(roomId);
-          return;
-        }
+      const ids=activeRoomIds(querySnap.docs.map((doc:any)=>doc.data()),uid);
+      if (ids.length===1) {
+        get().loadRoomData(ids[0]);
+        return;
       }
       set({ isLoading: false });
     } catch (error) {
@@ -534,10 +551,42 @@ export const useBillTurnStore = create<BillTurnState>((set, get) => ({
     }
   },
 
+  listMyRooms: async () => {
+    const uid = get().user?.uid;
+    if (!uid || !firestoreModule) throw new Error('Sign in to view your rooms.');
+    const db = firestoreModule();
+    const result = await withDeadline<any>(db.collectionGroup('members')
+      .where('userId','==',uid).where('isActive','==',true).get());
+    const ids = activeRoomIds(result.docs.map((doc:any)=>doc.data()),uid);
+    const rooms = await withDeadline(Promise.all(ids.map(async id=>{
+      const doc = await db.collection('rooms').doc(id).get();
+      return doc.exists && !doc.data()?.isDeleted ? {...doc.data(),id} as Room : null;
+    })));
+    return get().user?.uid===uid ? rooms.filter((r): r is Room=>!!r) : [];
+  },
+
+  switchRoom: async (roomId) => {
+    const uid=get().user?.uid;
+    if (!uid || !firestoreModule || roomCode(roomId)!==roomId) throw new Error('Invalid room.');
+    const lookup=++roomLookupEpoch;
+    const room=firestoreModule().collection('rooms').doc(roomId);
+    const [doc,member]=await withDeadline<any[]>(Promise.all([
+      room.get({source:'server'}),
+      room.collection('members').doc(roomId+'_'+uid).get({source:'server'}),
+    ]));
+    if (get().user?.uid!==uid || lookup!==roomLookupEpoch) return;
+    if (!doc.exists || doc.data()?.isDeleted || !member.exists || !member.data()?.isActive || member.data()?.userId!==uid) {
+      await forgetRoom(uid,roomId);
+      throw new Error('This room is no longer available to you.');
+    }
+    get().loadRoomData(roomId);
+  },
+
   createRoom: async (name, currency = '₹') => {
     const user = get().user;
     if (!user || !firestoreModule) throw new Error('Not authenticated');
 
+    if (!name.trim() || name.length>64 || /[\r\n]/.test(name)) throw new Error('Enter a room name up to 64 characters.');
     const db = firestoreModule();
     // Firestore auto-IDs are unguessable (the old `room_${Date.now()}` scheme
     // was predictable → room enumeration + invite-code forgery). The room ID is
@@ -595,9 +644,7 @@ export const useBillTurnStore = create<BillTurnState>((set, get) => ({
 
     const db = firestoreModule();
 
-    // Try to get the room document
-    const roomDoc = await db.collection('rooms').doc(roomId).get();
-    if (!roomDoc.exists || roomDoc.data()?.isDeleted) return false;
+    if (roomCode(roomId)!==roomId) return false;
 
     const memberId = `${roomId}_${user.uid}`;
 
@@ -654,8 +701,8 @@ export const useBillTurnStore = create<BillTurnState>((set, get) => ({
 
     await firestoreModule().collection('rooms').doc(room.id).collection('members').doc(member.id).update({ isActive: false });
     await get().addAuditLog('Leave Room', `Member ${member.id} left the room`);
-    await AsyncStorage.removeItem(lastRoomKey(member.userId));
-    if (get().user?.uid === member.userId) get().clearRoom();
+    await forgetRoom(member.userId,room.id);
+    if (get().user?.uid === member.userId && get().currentRoom?.id===room.id) get().clearRoom();
   },
 
   deleteRoom: async (roomId) => {
@@ -663,8 +710,8 @@ export const useBillTurnStore = create<BillTurnState>((set, get) => ({
     if (!firestoreModule) return;
     const activeUser = get().user;
     await financialApi(roomId, 'deleteRoom', {});
-    if (activeUser) await AsyncStorage.removeItem(lastRoomKey(activeUser.uid));
-    if (get().user?.uid === activeUser?.uid) get().clearRoom();
+    if (activeUser) await forgetRoom(activeUser.uid,roomId);
+    if (get().user?.uid === activeUser?.uid && get().currentRoom?.id===roomId) get().clearRoom();
   },
 
   addFoodItem: async (name, category, defaultPrice) => {
@@ -680,7 +727,8 @@ export const useBillTurnStore = create<BillTurnState>((set, get) => ({
       isActive: true,
     };
     await firestoreModule().collection('rooms').doc(room.id).collection('foodCatalog').doc(id).set(newItem);
-    await get().addAuditLog('Add Food Item', `Added "${name}"`);
+    if (get().currentRoom?.id !== room.id) throw new Error('The room changed. Reopen the expense.');
+    void get().addAuditLog('Add Food Item', `Added "${name}"`);
     return newItem;
   },
 

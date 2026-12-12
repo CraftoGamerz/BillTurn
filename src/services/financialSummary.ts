@@ -1,6 +1,6 @@
 import { Expense, Member, Payment } from '../types';
 import { calculateExpenseMemberShares, calculateExpensePaidAmounts, roundMoney, settlementEligible } from './expenseService';
-import { calculatePendingDebtsBetweenMembers } from './waterfallService';
+import { buildDebtLookup } from './waterfallService';
 export function uniqueById<T extends { id: string }>(rows: T[]): T[] { return [...new Map(rows.map(r => [r.id, r])).values()]; }
 export function financialSummary(expenses: Expense[], payments: Payment[], memberId: string, members: Member[] = [], seasonId?: string, seasonStart=0) {
  const sources = uniqueById(expenses).filter(settlementEligible);
@@ -8,9 +8,10 @@ export function financialSummary(expenses: Expense[], payments: Payment[], membe
  const entries = sources.filter(e=>e.kind!=='loan' && (!seasonId || e.seasonId===seasonId)).map(e => { const share = calculateExpenseMemberShares(e)[memberId] || 0; const paid = calculateExpensePaidAmounts(e)[memberId] || 0; return { id: e.id, title: e.title, date: e.date, seasonId: e.seasonId, share, paid, forOthers: roundMoney(e.items.every(i=>i.payerAllocations!==undefined) ? e.items.reduce((sum,item)=>sum+Math.max(0,(item.payerAllocations||[]).filter(a=>a.memberId===memberId).reduce((n,a)=>n+a.amount,0)-(calculateExpenseMemberShares({items:[item],guests:e.guests})[memberId]||0)),0) : Math.max(0,paid-share)) }; }).filter(e => e.share || e.paid);
  const ids = new Set([...members.map(m=>m.id), ...sources.flatMap(e => [...Object.keys(calculateExpenseMemberShares(e)), ...e.payerIds]), ...approved.flatMap(p => [p.fromMemberId,p.toMemberId])]);
  ids.delete(memberId);
+ const debts = buildDebtLookup(sources, approved);
  const relationships = [...ids].sort().map(id => {
-   const outgoing = calculatePendingDebtsBetweenMembers(sources, approved, memberId, id);
-   const incoming = calculatePendingDebtsBetweenMembers(sources, approved, id, memberId);
+   const outgoing = debts(memberId, id);
+   const incoming = debts(id, memberId);
    const out = Math.round(outgoing.reduce((n,d)=>n+d.pendingAmount,0)*100);
    const into = Math.round(incoming.reduce((n,d)=>n+d.pendingAmount,0)*100);
    return { memberId: id, name: members.find(m=>m.id===id)?.displayName || 'Former member', owed: Math.max(0,out-into)/100, receivable: Math.max(0,into-out)/100, setOff: Math.min(out,into)/100, outgoing, incoming };

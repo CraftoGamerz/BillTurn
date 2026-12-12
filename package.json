@@ -1,6 +1,6 @@
 {
   "name": "billturn",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "main": "index.js",
   "scripts": {
     "start": "expo start",
@@ -8,7 +8,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/expenseAccounting.test.ts tests/expensePresentation.test.ts tests/notificationPolicy.test.js tests/chartMath.test.ts tests/releaseSafety.test.js tests/moneyInput.test.ts tests/guestInsights.test.ts tests/taskRotation.test.ts tests/expenseUpgrade.test.ts tests/catalogueRanking.test.ts tests/expenseReliability.test.ts tests/settlementUpgrade.test.ts tests/dashboardInsights.test.ts tests/sessionHardening.test.ts tests/httpAuthority.test.js tests/sessionStore.test.ts tests/uiExtension.test.ts tests/finalPolish.test.ts tests/creatorControls.test.ts tests/itemFunding.test.ts tests/sparkCodec.test.ts tests/fabPolicy.test.ts tests/itemPicker.test.ts tests/releasePolicy.test.ts",
+    "test": "tsx --test tests/expenseAccounting.test.ts tests/expensePresentation.test.ts tests/notificationPolicy.test.js tests/chartMath.test.ts tests/releaseSafety.test.js tests/moneyInput.test.ts tests/guestInsights.test.ts tests/taskRotation.test.ts tests/expenseUpgrade.test.ts tests/catalogueRanking.test.ts tests/expenseReliability.test.ts tests/settlementUpgrade.test.ts tests/dashboardInsights.test.ts tests/sessionHardening.test.ts tests/httpAuthority.test.js tests/sessionStore.test.ts tests/uiExtension.test.ts tests/finalPolish.test.ts tests/creatorControls.test.ts tests/itemFunding.test.ts tests/sparkCodec.test.ts tests/fabPolicy.test.ts tests/itemPicker.test.ts tests/releasePolicy.test.ts tests/roomPolicy.test.ts",
     "build:server": "tsc -p tsconfig.server.json",
     "test:emulator": "tsx --test --test-concurrency=1 tests/sparkAuthority.integration.ts tests/firestorePrivacy.test.js tests/paymentSettlement.integration.ts tests/expenseRequest.integration.ts tests/financialAuthority.integration.ts",
     "test:http-emulator": "tsx --test tests/httpAuthority.integration.ts"

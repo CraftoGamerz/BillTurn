@@ -17,7 +17,7 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { EmptyState } from '../components/EmptyState';
 import { FilterChips } from '../components/FilterChips';
 import { Avatar } from '../components/Avatar';
-import { calculatePendingDebtsBetweenMembers } from '../services/waterfallService';
+import { buildDebtLookup } from '../services/waterfallService';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { WalletCards, Check, X, ArrowUpRight, ArrowDownLeft, Search, ChevronDown, ReceiptText, Inbox, ArrowRightLeft } from 'lucide-react-native';
 import { Payment } from '../types';
@@ -262,19 +262,22 @@ export const PaymentsScreen: React.FC = () => {
   const approvedPayments = useMemo(() => payments.filter((p) => p.status === 'approved'), [payments]);
   const sessionExpenses = useMemo(() => settlementExpenses(expenses), [expenses]);
 
-  const { iOwe, theyOweMe } = useMemo(() => {
+  const { iOwe, theyOweMe, settlementContacts } = useMemo(() => {
     let owe = 0;
     let owed = 0;
-    if (!currentMember) return { iOwe: 0, theyOweMe: 0 };
+    const settlementContacts: {member: typeof members[number]; net: number}[] = [];
+    if (!currentMember) return { iOwe: 0, theyOweMe: 0, settlementContacts };
+    const debts = buildDebtLookup(sessionExpenses, approvedPayments);
     members.forEach((m) => {
       if (m.id === currentMember.id) return;
-      const outgoing = calculatePendingDebtsBetweenMembers(sessionExpenses, approvedPayments, currentMember.id, m.id).reduce((s, d) => s + d.pendingAmount, 0);
-      const incoming = calculatePendingDebtsBetweenMembers(sessionExpenses, approvedPayments, m.id, currentMember.id).reduce((s, d) => s + d.pendingAmount, 0);
+      const outgoing = debts(currentMember.id, m.id).reduce((s, d) => s + d.pendingAmount, 0);
+      const incoming = debts(m.id, currentMember.id).reduce((s, d) => s + d.pendingAmount, 0);
       const pairNet = Math.round((outgoing - incoming) * 100) / 100;
+      if (m.isActive && pairNet !== 0) settlementContacts.push({member: m, net: pairNet});
       if (pairNet > 0) owe += pairNet;
       else owed += Math.abs(pairNet);
     });
-    return { iOwe: Math.round(owe * 100) / 100, theyOweMe: Math.round(owed * 100) / 100 };
+    return { settlementContacts, iOwe: Math.round(owe * 100) / 100, theyOweMe: Math.round(owed * 100) / 100 };
   }, [sessionExpenses, approvedPayments, members, currentMember]);
 
   const pendingCount = sessionPayments.filter((p) => p.status === 'pending').length;
@@ -302,17 +305,6 @@ export const PaymentsScreen: React.FC = () => {
       detail: 'No outstanding direction needs your attention.',
     };
   }, [pendingCount, netPosition]);
-  const settlementContacts = useMemo(() => {
-    if (!currentMember) return [] as Array<{ member: any; net: number }>;
-    return members
-      .filter((member) => member.isActive && member.id !== currentMember.id)
-      .map((member) => {
-        const outgoing = calculatePendingDebtsBetweenMembers(sessionExpenses, approvedPayments, currentMember.id, member.id).reduce((sum, debt) => sum + debt.pendingAmount, 0);
-        const incoming = calculatePendingDebtsBetweenMembers(sessionExpenses, approvedPayments, member.id, currentMember.id).reduce((sum, debt) => sum + debt.pendingAmount, 0);
-        return { member, net: Math.round((outgoing - incoming) * 100) / 100 };
-      })
-      .filter((entry) => entry.net !== 0);
-  }, [approvedPayments, currentMember, members, sessionExpenses]);
   const visibleSettlementContacts = settlementMode === 'owe'
     ? settlementContacts.filter((entry) => entry.net > 0)
     : settlementContacts.filter((entry) => entry.net < 0);

@@ -46,6 +46,43 @@ export function calculatePendingDebtsBetweenMembers(
 ): PendingItemDebt[] {
   expenses = [...new Map(expenses.map(e => [e.id, e])).values()];
   approvedPayments = [...new Map(approvedPayments.map(p => [p.id, p])).values()];
+  return resolveDebts(expenses, approvedPayments, debtorMemberId, creditorMemberId);
+}
+
+// Index one snapshot for multi-person views. Keep no ledger data across edits or room switches.
+export function buildDebtLookup(expenses: Expense[], payments: Payment[]) {
+  type Bucket = { expenses: Expense[]; amounts: Map<Expense, number>; payments: Payment[] };
+  const pairs = new Map<string, Map<string, Bucket>>();
+  function pair(from: string, to: string) {
+    let row = pairs.get(from);
+    if (!row) pairs.set(from, row = new Map());
+    let bucket = row.get(to);
+    if (!bucket) row.set(to, bucket = { expenses: [], amounts: new Map(), payments: [] });
+    return bucket;
+  }
+  for (const expense of new Map(expenses.map(e => [e.id, e])).values()) {
+    if (!settlementEligible(expense)) continue;
+    for (const transfer of calculateExpenseDebtTransfers(expense)) {
+      const bucket = pair(transfer.debtorMemberId, transfer.creditorMemberId);
+      if (bucket.amounts.has(expense)) continue;
+      bucket.expenses.push(expense);
+      bucket.amounts.set(expense, transfer.amount);
+    }
+  }
+  for (const payment of new Map(payments.map(p => [p.id, p])).values()) {
+    if (payment.status !== 'approved') continue;
+    const { fromMemberId: from, toMemberId: to } = payment;
+    pair(from, to).payments.push(payment);
+    if (from !== to) pair(to, from).payments.push(payment);
+  }
+  return (from: string, to: string) => {
+    const bucket = pairs.get(from)?.get(to);
+    return bucket ? resolveDebts(bucket.expenses, bucket.payments, from, to, bucket.amounts) : [];
+  };
+}
+
+function resolveDebts(expenses: Expense[], approvedPayments: Payment[], debtorMemberId: string,
+  creditorMemberId: string, amounts?: Map<Expense, number>): PendingItemDebt[] {
   const pendingDebts: PendingItemDebt[] = [];
 
   // Map of allocated amounts per expense from approved payments
@@ -71,12 +108,11 @@ export function calculatePendingDebtsBetweenMembers(
   // Only a true positive remainder is allowed to make somebody a creditor.
   expenses.forEach((expense) => {
     if (!settlementEligible(expense)) return;
-    const transfer = calculateExpenseDebtTransfers(expense).find(
+    const originalOwedToCreditor = amounts ? amounts.get(expense) : calculateExpenseDebtTransfers(expense).find(
       (entry) => entry.debtorMemberId === debtorMemberId
         && entry.creditorMemberId === creditorMemberId
-    );
-    if (!transfer) return;
-    const originalOwedToCreditor = transfer.amount;
+    )?.amount;
+    if (originalOwedToCreditor === undefined) return;
 
     const alreadyPaid = (allocatedPerExpense[expense.id] || 0) + (offsetPerExpense[expense.id] || 0);
     const remainingDebt = Math.max(0, Math.round((originalOwedToCreditor - alreadyPaid) * 100) / 100);
@@ -153,14 +189,15 @@ export function planSmallBalanceSettlements(
     .filter((payment) => payment.status === 'pending')
     .map((payment) => [payment.fromMemberId, payment.toMemberId].sort().join('__')));
   const plans: AdminSettlementPlan[] = [];
+  const debts = buildDebtLookup(expenses, approved);
 
   for (let leftIndex = 0; leftIndex < uniqueIds.length; leftIndex += 1) {
     for (let rightIndex = leftIndex + 1; rightIndex < uniqueIds.length; rightIndex += 1) {
       const leftId = uniqueIds[leftIndex];
       const rightId = uniqueIds[rightIndex];
       if (pendingPairs.has(`${leftId}__${rightId}`)) continue;
-      const leftToRight = calculatePendingDebtsBetweenMembers(expenses, approved, leftId, rightId);
-      const rightToLeft = calculatePendingDebtsBetweenMembers(expenses, approved, rightId, leftId);
+      const leftToRight = debts(leftId, rightId);
+      const rightToLeft = debts(rightId, leftId);
       const leftCents = Math.round(leftToRight.reduce((sum, debt) => sum + debt.pendingAmount, 0) * 100);
       const rightCents = Math.round(rightToLeft.reduce((sum, debt) => sum + debt.pendingAmount, 0) * 100);
       if (leftCents === 0 && rightCents === 0) continue;

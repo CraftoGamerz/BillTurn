@@ -3,7 +3,7 @@ import { PersonAmountAdjuster } from './PersonAmountAdjuster';
 import { itemFunding } from '../services/settlementPolicy';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated';
+import {RollDetails} from './RollDetails';
 import { Expense, FoodCatalogItem, Member } from '../types';
 import { calculateConsumerCost, calculateItemTotal, calculateExpenseMemberShares, calculateExpensePaidAmounts } from '../services/expenseService';
 import { Card } from './Card';
@@ -11,7 +11,7 @@ import { Badge } from './Badge';
 import { AnimatedPressable } from './AnimatedPressable';
 import { ReceiptText, Calendar, User, ChevronDown, Pencil } from 'lucide-react-native';
 import { CategoryIcon } from './CategoryIcon';
-import { resolveExpenseParticipantLabel, resolveExpensePayerAllocations } from '../services/expensePresentation';
+import { resolveExpenseParticipantLabel } from '../services/expensePresentation';
 
 interface ExpenseItemCardProps {
   expense: Expense;
@@ -50,8 +50,8 @@ const ItemBlock: React.FC<{ expense: Expense; item: any; itemIndex: number; cate
         />
       </AnimatedPressable>
 
-      {open && (
-        <Animated.View entering={FadeInDown.duration(180)} exiting={FadeOutUp.duration(130)} style={styles.consumerList}>
+      <RollDetails open={open}>{()=>(
+        <View style={styles.consumerList}>
           {item.amountMode === 'split-total' && <Text style={styles.splitModeText}>One item total split across the selected people</Text>}
           <Text style={styles.additionalText}>{expense.items[itemIndex]?.payerAllocations ? `Paid by: ${Object.entries(itemFunding(expense)[itemIndex] || {}).filter(([, amount]) => amount > 0).map(([id, amount]) => `${resolveExpenseParticipantLabel(expense, members, id)} ${currency}${amount.toFixed(2)}`).join(' · ')}` : 'Item payers were not recorded for this older expense.'}</Text>
           {item.consumers.map((c: any) => {
@@ -76,8 +76,8 @@ const ItemBlock: React.FC<{ expense: Expense; item: any; itemIndex: number; cate
               </View></PersonAmountAdjuster>
             );
           })}
-        </Animated.View>
-      )}
+        </View>
+      )}</RollDetails>
     </View>
   );
 };
@@ -89,10 +89,9 @@ export const ExpenseItemCard: React.FC<ExpenseItemCardProps> = ({ expense, membe
   const payerNames = expense.payerIds
     .map((id) => resolveExpenseParticipantLabel(expense, members, id))
     .join(', ');
-  const payerAllocations = resolveExpensePayerAllocations(expense);
-  const shares = calculateExpenseMemberShares(expense);
-  const paid = calculateExpensePaidAmounts(expense);
-  const categoryByFoodId = new Map(foodCatalog.map((food) => [food.id, food.category]));
+  const shares = React.useMemo(()=>calculateExpenseMemberShares(expense),[expense]);
+  const paid = React.useMemo(()=>calculateExpensePaidAmounts(expense),[expense]);
+  const categoryByFoodId = React.useMemo(()=>new Map(foodCatalog.map((food) => [food.id, food.category])),[foodCatalog]);
 
   return (
     <Card onLongPress={canEdit ? onEdit : undefined} accessibilityLabel={`${expense.title}, ${currency}${expense.total.toFixed(2)}`} accessibilityHint={canEdit ? 'Hold to edit this expense' : undefined}>
@@ -121,7 +120,7 @@ export const ExpenseItemCard: React.FC<ExpenseItemCardProps> = ({ expense, membe
         <Text numberOfLines={1} style={{ flex: 1, color: themeColor("#B0BDD7"), fontSize: 12 }}>{expense.items.map(item => item.name).join(' · ')}</Text>
         <Text style={{ color: themeColor("#C4BCFF"), fontSize: 12 }}>{expanded ? 'Less' : 'Details'}</Text><ChevronDown size={15} color={themeColor("#C4BCFF")} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
       </AnimatedPressable>
-      {expanded && <>
+      <RollDetails open={expanded}>{()=><>
       {!!expense.note && <Text style={{ color: themeColor("#DBE3F7"), fontSize: 13, lineHeight: 20, marginVertical: 8 }}>{expense.note}</Text>}
       <View style={styles.divider} />
 
@@ -145,7 +144,7 @@ export const ExpenseItemCard: React.FC<ExpenseItemCardProps> = ({ expense, membe
       {expense.items.map((item, idx) => (
         <ItemBlock key={idx} expense={expense} item={item} itemIndex={idx} category={expense.isUtility ? 'Utility' : categoryByFoodId.get(item.foodId || '') || 'Other'} members={members} currency={currency} />
       ))}
-      </>}
+      </>}</RollDetails>
       {canEdit && <View style={styles.editHint}><Pencil size={11} color={themeColor("#B0BDD7")} /><Text style={styles.editHintText}>Hold to manage</Text></View>}
     </Card>
   );

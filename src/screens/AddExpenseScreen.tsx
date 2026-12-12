@@ -27,7 +27,7 @@ import { Button } from '../components/Button';
 import { Avatar } from '../components/Avatar';
 import { FoodSearchModal, FoodPick } from '../components/FoodSearchModal';
 import { calculateExpenseMemberShares, calculateExpenseTotal, calculateItemTotal, calculatePayerAllocations } from '../services/expenseService';
-import { ExpenseAmountMode, ExpenseGuest, ExpenseItem, ExpenseConsumer, SplitMethod } from '../types';
+import { FoodCatalogItem, ExpenseAmountMode, ExpenseGuest, ExpenseItem, ExpenseConsumer, SplitMethod } from '../types';
 import { Plus, Minus, Trash2, Check, CheckCircle2, ChevronDown, ChevronRight, Pencil, Utensils, Home, X, Zap, Lock, Search, CalendarDays, UserPlus, History } from 'lucide-react-native';
 import { FadeInView } from '../components/FadeInView';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -106,10 +106,11 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
   const insets = useSafeAreaInsets();
   const currency = currentRoom?.currency || '₹';
   const activeMembers = members.filter((m) => m.isActive);
-  const lockedCategories = roomRules.lockedCategories || [];
+  const lockedCategories = useMemo(()=>roomRules.lockedCategories || [],[roomRules.lockedCategories]);
   const electricityLocked = lockedCategories.includes('Electricity');
   const rankedFoods = useMemo(() => rankCatalogueByUsage(foodCatalog, expenseHistory), [foodCatalog, expenseHistory]);
-  const availableFoods = rankedFoods.filter((food) => food.isActive && !lockedCategories.includes(food.category));
+  const availableFoods = useMemo(()=>rankedFoods.filter(food=>food.isActive && !lockedCategories.includes(food.category)),[rankedFoods,lockedCategories]);
+  const [catalogLimit,setCatalogLimit]=useState(12);
   const activeSeasonStart = seasons.find((season) => season.id === currentRoom?.activeSeasonId)?.startDate || 0;
   const editingExpenseId = route?.params?.expenseId as string | undefined;
   const editingExpense = editingExpenseId ? expenseHistory.find((expense) => expense.id === editingExpenseId) : undefined;
@@ -134,7 +135,7 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
   const [allocationInputs, setAllocationInputs] = useState<Record<string, string>>({});
   const [manuallyEditedPayers, setManuallyEditedPayers] = useState<string[]>([]);
   const [showPayers, setShowPayers] = useState(false);
-  const [showFoodModal, setShowFoodModal] = useState(false);
+  const picker = useRef<PickerHandle>(null);
   const [showFoodPicker, setShowFoodPicker] = useState(true);
   const [showQuickFood, setShowQuickFood] = useState(false);
   const [showGuestsPanel, setShowGuestsPanel] = useState(false);
@@ -147,7 +148,6 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
   const [categoryChoice, setCategoryChoice] = useState('Food');
   const [isAddingFood, setIsAddingFood] = useState(false);
   const addingFoodInFlight = useRef(false);
-  const [overrideTarget, setOverrideTarget] = useState<{ lineKey: string; memberId: string } | null>(null);
   const [entryType, setEntryType] = useState<'food' | 'electricity'>('food');
   const itemPayerMode = entryType === 'food' && (!isEditing || correctItemPayers || items.some(i => i.payerAllocations !== undefined));
   const [electricityMemberIds, setElectricityMemberIds] = useState<string[] | null>(null);
@@ -204,6 +204,8 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
   const catalogueSearch = useMemo(() => createSearchIndex(rankedFoods, food => [food.name, food.category]), [rankedFoods]);
   const filteredFoods = useMemo(() => catalogueSearch(foodQuery).filter(food => food.isActive && !lockedCategories.includes(food.category) && (catalogCategory === 'All' || food.category === catalogCategory)), [catalogueSearch, foodQuery, lockedCategories, catalogCategory]);
   const predictions = useMemo(()=>contextualPicks(foodCatalog,expenseHistory,expenseDate.getTime(),currentMember?.id||'',currentMember?.userId).filter(p=>!lockedCategories.includes(p.food.category)&&(catalogCategory==='All'||p.food.category===catalogCategory)),[foodCatalog,expenseHistory,expenseDate,currentMember?.id,currentMember?.userId,lockedCategories,catalogCategory]);
+  useEffect(()=>setCatalogLimit(12),[foodQuery,catalogCategory]);
+  const selectedFoodIds=useMemo(()=>new Set(items.map(item=>item.foodId)),[items]);
   const smartPickFoods = uniqueSmartPicks(predictions, filteredFoods).map(p=>p.food);
   const setPageSwipeEnabled = (enabled: boolean) => {
     navigation.getParent?.()?.setOptions?.({ swipeEnabled: enabled });
@@ -513,7 +515,7 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
     const category = (item: DraftItem) => foodCatalog.find(food => food.id === item.foodId)?.category || 'Other';
     return [...items].sort((a, b) => category(a).localeCompare(category(b)));
   }, [items, foodCatalog]);
-  const saveDisabled = itemIssues.length > 0 || total > 10000000 || effectiveItems.length === 0 || savedPayerIds.length === 0 || total <= 0 || !allocationsValid || isSaving || periodInvalid || (entryType === 'electricity' && electricityLocked);
+  const saveDisabled = isAddingFood || itemIssues.length > 0 || total > 10000000 || effectiveItems.length === 0 || savedPayerIds.length === 0 || total <= 0 || !allocationsValid || isSaving || periodInvalid || (entryType === 'electricity' && electricityLocked);
   const progressSteps = [
     { key: 'details', label: 'Details', ready: entryType === 'electricity' || !!title.trim() },
     { key: 'items', label: 'Items', ready: entryType === 'electricity' ? electricityMembers.length > 0 && total > 0 : items.length > 0 && itemIssues.length === 0 },
@@ -759,22 +761,6 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
     } : it));
   };
 
-  const openOverride = (key: string, memberId: string) => {
-    setOverrideTarget({ lineKey: key, memberId });
-    setShowFoodModal(true);
-  };
-
-  const handlePickerConfirm = (picks: FoodPick[], all: boolean) => {
-    if (!overrideTarget) return;
-    const { lineKey, memberId } = overrideTarget;
-    setItems(prev => prev.map(item => {
-      if (item.key !== lineKey) return item;
-      const initial = item.consumers.find(c => c.memberId === memberId)?.additionalFoods || [];
-      return { ...item, consumers: applyPickerFoods(item.consumers, all ? item.consumers.map(c => c.memberId) : [memberId], initial, picks) };
-    }));
-    handleCloseFoodModal();
-  };
-
   const removeAdditionalFood = (key: string, memberId: string, foodIndex: number) => {
     setItems((prev) => prev.map((it) => it.key === key ? {
       ...it,
@@ -807,11 +793,6 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
     } : item));
   };
 
-  const handleCloseFoodModal = () => {
-    setOverrideTarget(null);
-    setShowFoodModal(false);
-  };
-
   const togglePayer = (memberId: string) => {
     setPayerIds((prev) => {
       if (prev.includes(memberId)) {
@@ -823,6 +804,7 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
   };
 
   const handleSave = async () => {
+    if (addingFoodInFlight.current) return;
     if (draftLoadError) { Alert.alert('Draft unavailable', draftLoadError); return; }
     if (saveInFlight.current || (!isEditing && !draftLoaded)) return;
     const resolvedTitle = entryType === 'electricity' ? (title.trim() || 'Electricity Bill') : title.trim();
@@ -882,7 +864,7 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
     } finally { setIsSaving(false); saveInFlight.current = false; }
   };
 
-  const foodModalMode = overrideTarget ? 'person' : 'add';
+
 
   return (
     <View style={styles.modalOverlay}>
@@ -1132,7 +1114,7 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.smartPickScroll} keyboardShouldPersistTaps="handled">
               {smartPickFoods.map((food) => {
-                const selected = items.some((item) => item.foodId === food.id);
+                const selected = selectedFoodIds.has(food.id);
                 return <AnimatedPressable
                   key={`smart-${food.id}`}
                   style={[styles.smartPick, selected && styles.smartPickSelected]}
@@ -1170,10 +1152,11 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
             <Text style={styles.lockedNote}>Some categories are locked by the admin — those foods are hidden.</Text>
           )}
           <PanelScrollView onTouchStart={() => setCatalogueTouch(true)} onTouchEnd={() => setCatalogueTouch(false)} onTouchCancel={() => setCatalogueTouch(false)} style={styles.catalogResultList} nestedScrollEnabled preventPanelCollapse keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
-              {filteredFoods.map((food) => {
-                const selected = items.some((item) => item.foodId === food.id);
+              {filteredFoods.slice(0,catalogLimit).map((food) => {
+                const selected = selectedFoodIds.has(food.id);
                 return <AnimatedPressable key={food.id} style={[styles.inlineFoodRow, selected && styles.inlineFoodRowSelected]} onPress={() => toggleMasterFood(food)} scaleTo={0.96}><View style={{ flex: 1 }}><Text style={styles.inlineFoodName}>{food.name}</Text><Text style={styles.inlineFoodMeta}>{food.category}</Text></View><Text style={styles.inlineFoodPrice}>{currency}{food.defaultPrice ?? 0}</Text><Text style={styles.inlineFoodAction}>{selected ? 'Remove' : 'Add'}</Text></AnimatedPressable>;
               })}
+              {filteredFoods.length>catalogLimit && <Button title="Show more items" variant="outline" onPress={()=>setCatalogLimit(n=>n+16)}/>}
           </PanelScrollView>
           {foodCatalog.length > 0 && availableFoods.length === 0 && <Text style={styles.lockedText}>Admin locked this category — no foods available.</Text>}
           {availableFoods.length > 0 && filteredFoods.length === 0 && <Text style={styles.emptyText}>No foods match your search.</Text>}
@@ -1211,7 +1194,7 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
                 onActualPrice={(memberId, price) => updateActualPrice(item.key, memberId, price)}
                 onExtraAmount={(memberId, amount) => updateExtra(item.key, memberId, amount)}
                 onQuantity={(memberId, quantity) => updateQuantity(item.key, memberId, quantity)}
-                onOverride={(memberId) => openOverride(item.key, memberId)}
+                onOverride={(memberId) => picker.current?.open(item.key,memberId)}
                 onRemoveAdditionalFood={(memberId, foodIndex) => removeAdditionalFood(item.key, memberId, foodIndex)}
                 onAdditionalFoodQuantity={(memberId, foodIndex, quantity) => updateAdditionalFoodQuantity(item.key, memberId, foodIndex, quantity)}
                 onAdditionalFoodPrice={(memberId, foodIndex, price) => updateAdditionalFoodPrice(item.key, memberId, foodIndex, price)}
@@ -1345,22 +1328,40 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
         </Card>
       </PanelKeyboardScrollView></View>
 
-      <FoodSearchModal
-        visible={showFoodModal && !!overrideTarget}
-        mode={foodModalMode}
-        foodCatalog={availableFoods}
-        currency={currency}
-        addedIds={overrideTarget ? (items.find((item) => item.key === overrideTarget.lineKey)?.consumers.find((consumer) => consumer.memberId === overrideTarget.memberId)?.additionalFoods || []).map((food) => food.foodId).filter((id): id is string => !!id) : items.map((i) => i.foodId).filter((id): id is string => !!id)}
-        initialPicks={overrideTarget ? items.find(i => i.key === overrideTarget.lineKey)?.consumers.find(c => c.memberId === overrideTarget.memberId)?.additionalFoods || [] : []}
-        onConfirm={handlePickerConfirm}
-        onPick={handleAddFood}
-        onClose={handleCloseFoodModal}
-        onDone={handleCloseFoodModal}
-      />
+      <PersonPicker ref={picker} items={items} setItems={setItems} foodCatalog={availableFoods} currency={currency}/>
       </SmartBottomPanel>
     </View>
   );
 };
+
+type PickerHandle = {open:(lineKey:string,memberId:string)=>void};
+type PickerProps = {
+  items:DraftItem[];
+  setItems:React.Dispatch<React.SetStateAction<DraftItem[]>>;
+  foodCatalog:FoodCatalogItem[];
+  currency:string;
+};
+
+// Opening a per-person picker must not rerender the entire expense and its review.
+const PersonPicker = React.memo(React.forwardRef<PickerHandle,PickerProps>(function PersonPicker(
+  {items,setItems,foodCatalog,currency},ref
+){
+  const [target,setTarget]=useState<{lineKey:string;memberId:string}|null>(null);
+  React.useImperativeHandle(ref,()=>({open:(lineKey,memberId)=>setTarget({lineKey,memberId})}),[]);
+  if(!target)return null;
+  const {lineKey,memberId}=target;
+  const initial=items.find(i=>i.key===lineKey)?.consumers.find(c=>c.memberId===memberId)?.additionalFoods||[];
+  const confirm=(picks:FoodPick[],all:boolean)=>{
+    setItems(prev=>prev.map(item=>{
+      if(item.key!==lineKey)return item;
+      const ids=all?item.consumers.map(c=>c.memberId):[memberId];
+      return {...item,consumers:applyPickerFoods(item.consumers,ids,initial,picks)};
+    }));
+    setTarget(null);
+  };
+  return <FoodSearchModal visible mode="person" currency={currency} foodCatalog={foodCatalog}
+    initialPicks={initial} onConfirm={confirm} onPick={pick=>confirm([pick],false)} onClose={()=>setTarget(null)}/>;
+}));
 
 interface DishCardProps {
   item: DraftItem;

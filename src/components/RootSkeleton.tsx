@@ -24,7 +24,7 @@ export function RootSkeleton({standalone=false}:{standalone?:boolean}) {
  useEffect(()=>{cancelAnimation(progress);progress.value=0;if(active&&!reduced)progress.value=withRepeat(withTiming(1,{duration: 1900,easing:Easing.linear}),-1,false);return()=>cancelAnimation(progress);},[active,reduced]);
  const block=(width:DimensionValue,height:number,style?:StyleProp<ViewStyle>,radius=4)=><ShimmerBlock progress={progress} width={width} height={height} style={style} radius={radius}/>;
  return <ScrollView pointerEvents="none" scrollEnabled={false} accessible accessibilityRole="progressbar" accessibilityLabel="Checking your latest balances" contentContainerStyle={[styles.content,{paddingTop:standalone?insets.top+16:16}]} style={{flex:1,backgroundColor:palette.background}}>
-  <View style={styles.hero}><View style={{flex:1,minWidth:0,gap:9}}>{block('88%',25)}</View>{block(78,26,undefined,8)}</View>
+  <View style={styles.hero}><View style={{flex:1,minWidth:0,gap:9}}>{block('88%',25)}</View></View>
   <View style={[styles.balance,{backgroundColor:palette.background}]}>
    {block('48%',10)}{block('65%',46,{marginVertical:12})}{block('36%',12,{marginBottom:10})}
    <View style={[styles.balanceBottom,{borderColor:palette.subtleBorder}]}>{[0,1,2].map(i=><View key={i} style={{flex:1,minWidth:0,gap:7}}>{block('66%',9)}{block('88%',17)}</View>)}</View>

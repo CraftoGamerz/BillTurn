@@ -57,25 +57,26 @@ export const MemberInsightsModal: React.FC<{ member: Member | null; onClose: () 
   const theyOwe = useMemo(() => member && currentMember
     ? (member.id === currentMember.id ? members.filter(m => m.id !== currentMember.id).flatMap(m => calculatePendingDebtsBetweenMembers(sessionExpenses, approved, m.id, currentMember.id)) : calculatePendingDebtsBetweenMembers(sessionExpenses, approved, member.id, currentMember.id))
     : [], [member, currentMember, sessionExpenses, approved, members]);
-  const allHistory = useMemo(() => !member ? [] : sessionExpenses.filter((expense) =>
+  const allHistory = useMemo(() => !member || !showExpenseHistory ? [] : sessionExpenses.filter((expense) =>
     expense.payerIds.includes(member.id) || (calculateExpenseMemberShares(expense)[member.id] || 0) > 0
-  ), [member, sessionExpenses]);
+  ), [member, sessionExpenses, showExpenseHistory]);
   const allRelatedPayments = useMemo(() => !member || !currentMember ? [] : sessionPayments.filter((payment) =>
     (member.id === currentMember.id && [payment.fromMemberId, payment.toMemberId].includes(member.id)) ||
     (payment.fromMemberId === currentMember.id && payment.toMemberId === member.id) ||
     (payment.fromMemberId === member.id && payment.toMemberId === currentMember.id)
   ), [member, currentMember, sessionPayments]);
-  const expenseSearch = useMemo(() => createSearchIndex(allHistory, expense => expenseSearchFields(expense, members, foodCatalog)), [allHistory, members, foodCatalog]);
-  const paymentSearch = useMemo(() => createSearchIndex(allRelatedPayments, payment => [payment.note || '', payment.method, payment.status, String(payment.amount), localDateKey(payment.createdAt)]), [allRelatedPayments]);
-  const history = useMemo(() => expenseSearch(query), [expenseSearch, query]);
-  const relatedPayments = useMemo(() => paymentSearch(query), [paymentSearch, query]);
+  const searching=!!query.trim();
+  const expenseSearch = useMemo(() => !searching ? null : createSearchIndex(allHistory, expense => expenseSearchFields(expense, members, foodCatalog)), [searching,allHistory, members, foodCatalog]);
+  const paymentSearch = useMemo(() => !searching ? null : createSearchIndex(allRelatedPayments, payment => [payment.note || '', payment.method, payment.status, String(payment.amount), localDateKey(payment.createdAt)]), [searching,allRelatedPayments]);
+  const history = useMemo(() => expenseSearch ? expenseSearch(query) : allHistory, [expenseSearch, query, allHistory]);
+  const relatedPayments = useMemo(() => paymentSearch ? paymentSearch(query) : allRelatedPayments, [paymentSearch, query, allRelatedPayments]);
   const total = (debts: typeof iOwe) => debts.reduce((sum, debt) => sum + debt.pendingAmount, 0);
   const allDueDebts = useMemo(() => [
     ...iOwe.map((debt) => ({ ...debt, direction: 'You owe' })),
     ...theyOwe.map((debt) => ({ ...debt, direction: 'They owe you' })),
   ], [iOwe, theyOwe]);
-  const dueSearch = useMemo(() => createSearchIndex(allDueDebts, debt => [debt.expenseTitle, debt.description || '', debt.direction, String(debt.pendingAmount), localDateKey(debt.date)]), [allDueDebts]);
-  const dueDebts = useMemo(() => dueSearch(query), [dueSearch, query]);
+  const dueSearch = useMemo(() => !searching ? null : createSearchIndex(allDueDebts, debt => [debt.expenseTitle, debt.description || '', debt.direction, String(debt.pendingAmount), localDateKey(debt.date)]), [searching,allDueDebts]);
+  const dueDebts = useMemo(() => dueSearch ? dueSearch(query) : allDueDebts, [dueSearch, query, allDueDebts]);
   const pendingRelatedPayments = useMemo(
     () => relatedPayments.filter((payment) => payment.status === 'pending'),
     [relatedPayments],
@@ -131,7 +132,7 @@ export const MemberInsightsModal: React.FC<{ member: Member | null; onClose: () 
             scrollEnabled
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
-            overScrollMode="always"
+            overScrollMode="never"
             removeClippedSubviews={false}
             renderItem={() => <>
             <View style={styles.statsRow}>
@@ -141,7 +142,7 @@ export const MemberInsightsModal: React.FC<{ member: Member | null; onClose: () 
             {member.id !== currentMember?.id && <AnimatedPressable style={styles.payAction} onPress={() => setShowPaymentModal(true)} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={`Pay ${member.displayName}`}>
               <View style={styles.payActionIcon}><WalletCards size={16} color={themeColor("#FFFFFF")} /></View>
               <View style={styles.payActionCopy}>
-                <Text style={styles.payActionTitle}>{total(iOwe) > 0 ? `Pay ${member.displayName}` : `Pay ${member.displayName}`}</Text>
+                <Text style={styles.payActionTitle}>{`Pay ${member.displayName}`}</Text>
                 <Text style={styles.payActionSub}>{total(iOwe) > 0 ? `Suggested amount ${formatMoney(total(iOwe), currency)}` : 'Opens a reviewable payment request'}</Text>
               </View>
               <ArrowUpRight size={16} color={themeColor("#FFFFFF")} />

@@ -107,3 +107,22 @@ test('logout clears displayed data before native sign-out; pending old room look
   await Promise.all([pending, logout]);
   assert.equal(store.getState().currentRoom, null); assert.equal(store.getState().user.uid, 'b'); assert.equal(signouts, 1);
 });
+
+test('switching rooms clears old financial data and ignores queued snapshots', async()=>{
+ await load();
+ const late=callbacks.get('/rooms/r/members')!.next;
+ read=async path=>({exists:true,data:()=>path==='/rooms/new'?{name:'Second'}:{...member('a'),roomId:'new'}});
+ await store.getState().switchRoom('new');
+ late(snapshot([member('a')]));
+ assert.equal(store.getState().currentMember,null);
+ assert.equal(store.getState().financialReady,false);
+ assert.deepEqual(store.getState().expenses,[]);
+ assert.ok(callbacks.has('/rooms/new/members'));
+});
+test('switch cannot reactivate a revoked membership or discard the active room',async()=>{
+ await load();
+ read=async()=>({exists:true,data:()=>({userId:'a',isActive:false})});
+ await assert.rejects(store.getState().switchRoom('other'));
+ assert.equal(store.getState().currentRoom.id,'r');
+ assert.equal(store.getState().financialReady,true);
+});

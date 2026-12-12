@@ -1,5 +1,15 @@
 # BillTurn App Flow
 
+## Phase 46 — Rooms and invitations
+
+Welcome → Sign up with Google → select/create/join. More or Settings → My rooms → open, set or clear default, share, create or join. Open shared HTTPS landing page → open BillTurn or copy code and install. Pending invites wait through sign-in, then require confirmation. Keep current membership on switch. Startup prefers default, then last room. Revoked/deleted rooms return to chooser. Settings → automatic update checks, manual checks and release history.
+
+Expand and collapse expense rows in place. Enter member panels and Settings from below.
+
+46.3 Remove the Home live time badge and skeleton placeholder. Retain offline and error feedback.
+
+Open tabs on demand. Keep invites queued during expense entry. Build away history only for eligible return visits.
+
 ## Phase 45 — GitHub updates
 
 On launch or resume check stable releases quietly. Show Good news with version, feature notes, Later and Update. Settings → App updates checks manually. Download in private cache, verify, ask Android for permission if needed, then user confirms installation. Errors allow retry. Home uses direct add/payment buttons.

@@ -112,6 +112,7 @@ export const SettingsScreen: React.FC = () => {
         </View>
 
         <SettingsSearch />
+        <Button title="My rooms · switch or invite" onPress={()=>navigation.navigate('Rooms')} variant="outline" style={{marginBottom:14}} />
         <Card onLayout={e=>{anchors.current.device=e.nativeEvent.layout.y;if(route.params?.focus==='device')focusSection();}}>
           <Text style={styles.cardTitle}>This device</Text>
           <Text style={styles.cardSub}>{roomTheme?`Admin has selected ${roomTheme} for this room. Your personal palette applies in rooms without a shared theme.`:'Seasonal colors keep the same layout and actions.'}</Text>

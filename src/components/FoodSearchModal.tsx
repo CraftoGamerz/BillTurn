@@ -56,11 +56,14 @@ export const FoodSearchModal: React.FC<FoodSearchModalProps> = ({
     Keyboard.dismiss(); onConfirm?.(picks as FoodPick[], all);
   };
   const [query, setQuery] = useState('');
+  const [limit,setLimit]=useState(12);
+  useEffect(()=>setLimit(12),[query,visible]);
   const [customName, setCustomName] = useState('');
   const [customPrice, setCustomPrice] = useState('');
 
-  const search = useMemo(() => createSearchIndex(foodCatalog, food => [food.name, food.category]), [foodCatalog]);
-  const filtered = useMemo(() => search(query), [search, query]);
+  const searching=!!query.trim();
+  const search = useMemo(() => searching?createSearchIndex(foodCatalog, food => [food.name, food.category]):null, [foodCatalog,searching]);
+  const filtered = useMemo(() => search?search(query):foodCatalog, [foodCatalog, search, query]);
 
   const isAdded = (id: string) => staged ? selected.some(p => p.foodId === id) : mode !== 'override' && addedIds.includes(id);
 
@@ -88,6 +91,7 @@ export const FoodSearchModal: React.FC<FoodSearchModalProps> = ({
     setCustomPrice('');
   };
 
+  if(!visible)return null;
   return (
     <Modal visible={visible} animationType="none" transparent onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -111,7 +115,7 @@ export const FoodSearchModal: React.FC<FoodSearchModalProps> = ({
               placeholderTextColor={themeColor("#9BAAC8")}
               value={query}
               onChangeText={setQuery}
-              autoFocus
+              autoCorrect={false}
             />
             {query.length > 0 && (
               <AnimatedPressable onPress={() => setQuery('')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} scaleTo={0.8}>
@@ -125,7 +129,7 @@ export const FoodSearchModal: React.FC<FoodSearchModalProps> = ({
             {filtered.length === 0 ? (
               <Text style={styles.emptyText}>No matching item found. Add a custom item below.</Text>
             ) : (
-              filtered.map((food) => {
+              filtered.slice(0,limit).map((food) => {
                 const added = isAdded(food.id);
                 return (
                   <View key={food.id}>
@@ -170,6 +174,9 @@ export const FoodSearchModal: React.FC<FoodSearchModalProps> = ({
               })
             )}
 
+            {filtered.length>limit && <AnimatedPressable accessibilityRole="button" onPress={()=>setLimit(n=>n+16)} style={{minHeight:46,justifyContent:'center'}}>
+              <Text style={styles.foodName}>Show more items</Text>
+            </AnimatedPressable>}
             {staged && selected.filter(p => !p.foodId).map(p => <AnimatedPressable key={pickerKey(p)} style={styles.foodRow} onPress={() => submitPick(p)} accessibilityLabel={`Remove ${p.name}`}><Text style={[styles.foodName, { flex: 1 }]}>{p.name} · {currency}{p.price}</Text><Check size={18} color={themeColor('#74D6A3')} /></AnimatedPressable>)}
             <Text style={styles.sectionHeader}>Or Add Custom Item</Text>
             <View style={styles.customRow}>

@@ -9,10 +9,10 @@ import { financialSummary } from '../services/financialSummary';
 import { LiveControls } from '../components/LiveControls';
 import { AppTour } from '../components/AppTour';
 import { AwayUpdatesPrompt } from '../components/AwayUpdatesPrompt';
-import { Button } from '../components/Button';
 import { useAppTheme } from '../theme/useAppTheme';
 import React, { useEffect, useRef, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, AppState, AppStateStatus } from 'react-native';
+import {roomCode} from '../services/roomPolicy';
+import { Linking, View, Text, StyleSheet, AppState, AppStateStatus } from 'react-native';
 import { NavigationContainer, DarkTheme, createNavigationContainerRef } from '@react-navigation/native';
 import * as Notifications from 'expo-notifications';
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
@@ -64,7 +64,7 @@ function MainTabs() {
         animationEnabled: !reducedMotion,
         lazy: true,
         lazyPreloadDistance: 0,
-        lazyPlaceholder: () => <RootSkeleton />,
+        lazyPlaceholder: () => null,
         tabBarStyle: {
           backgroundColor: themeColor("#0D1529"),
           borderTopColor: themeColor("rgba(255, 255, 255, 0.05)"),
@@ -131,7 +131,7 @@ const CustomDarkTheme = {
   },
 };
 
-export const navigationRef = createNavigationContainerRef();
+export const navigationRef = createNavigationContainerRef<ReactNavigation.RootParamList & Record<string,object|undefined>>();
 
 export function RootNavigator() {
   const reducedMotion = useReducedMotion();
@@ -150,7 +150,6 @@ export function RootNavigator() {
   const payments = useBillTurnStore((state) => state.payments);
   const isLoading = useBillTurnStore((state) => state.isLoading);
   const authResolved = useBillTurnStore((state) => state.authResolved);
-  const syncError = useBillTurnStore(s=>s.syncError);
   const financialReady = useBillTurnStore(s=>s.financialReady);
 
   const globalReminders = useFeatureStore(s=>s.features.reminders);
@@ -193,15 +192,30 @@ export function RootNavigator() {
     (navigationRef as any).navigate('MainTabs',{screen:data.taskId?'Tasks':'Payments'});
   },[remoteNotification,navReady,currentMember?.id,currentRoom?.id,isLoading]);
 
+  const [invite,setInvite]=useState<string|null>(null);
+  const [inviteNavigation,setInviteNavigation]=useState(0);
+  useEffect(()=>{
+    const receive=(url:string|null)=>{const code=url && roomCode(url,true);if(code)setInvite(code);};
+    void Linking.getInitialURL().then(receive).catch(()=>undefined);
+    const listener=Linking.addEventListener('url',e=>receive(e.url));
+    return ()=>listener.remove();
+  },[]);
   const signedIn = !!user && !!currentRoom && !!currentMember;
   const loading = !authResolved || (!!user && isLoading);
+  useEffect(()=>{
+    if(!navReady||!user||!invite||loading||!navigationRef.isReady())return;
+    const frame=requestAnimationFrame(()=>{
+      if(!navigationRef.isReady()||navigationRef.getCurrentRoute()?.name==='AddExpense')return;
+      (navigationRef as any).navigate(signedIn?'Rooms':'Auth',{invite,request:Date.now()});
+      setInvite(null);
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[navReady,user,invite,loading,signedIn,inviteNavigation]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: themeColor("#080D1C") }}><OverdueStatus /><NavigationContainer theme={{ ...CustomDarkTheme, colors: { ...CustomDarkTheme.colors, background: themeColor('#080D1C'), card: themeColor('#0D1529') } }} ref={navigationRef} onReady={()=>setNavReady(true)}>
+    <View style={{ flex: 1, backgroundColor: themeColor("#080D1C") }}><OverdueStatus /><NavigationContainer theme={{ ...CustomDarkTheme, colors: { ...CustomDarkTheme.colors, background: themeColor('#080D1C'), card: themeColor('#0D1529') } }} ref={navigationRef} onStateChange={invite ? () => setInviteNavigation(n => n + 1) : undefined} onReady={()=>setNavReady(true)}>
       {loading ? (
         <RootSkeleton standalone />
-      ) : user && !signedIn && syncError ? (
-        <View style={{flex:1,justifyContent:'center',padding:24,gap:16}}><Text style={{color:'#F5F7FF',fontSize:20,fontWeight:'700'}}>Reconnect to your room</Text><Text style={{color:'#B0BDD7'}}>You’re still signed in. We couldn’t load your room yet.</Text><Button title="Retry" onPress={()=>useBillTurnStore.getState().findAndLoadUserRoom(user.uid)}/></View>
       ) : (
         <Stack.Navigator screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'fade' }}>
           {!signedIn ? (
@@ -222,7 +236,8 @@ export function RootNavigator() {
               <Stack.Screen name="Payments" component={VerifiedPayments} />
               <Stack.Screen name="Tasks" component={TasksScreen} />
               <Stack.Screen name="Admin" component={VerifiedAdmin} />
-              <Stack.Screen name="Settings" component={SettingsScreen} />
+              <Stack.Screen name="Rooms" component={AuthScreen} options={{animation:reducedMotion?'none':'slide_from_bottom'}} />
+              <Stack.Screen name="Settings" component={SettingsScreen} options={{animation:reducedMotion?'none':'slide_from_bottom'}} />
             </>
           )}
         </Stack.Navigator>

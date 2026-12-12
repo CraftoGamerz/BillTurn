@@ -1,5 +1,11 @@
 # BillTurn Backend Structure
 
+## Phase 46 — Rooms and invitations
+
+Read own active members by userId and isActive, verify room availability, switch without writing membership. Explicit join uses existing transaction and rules. No schema changes. Store default room ID per uid locally. Accept only supported links and safe room codes; use a fragment on the HTTPS invite page. No automatic join or role assignment. Update check preference stays on device.
+
+Batch pair lookups only within a single ledger snapshot. Preserve FIFO, offsets, approved credits and deduplication. No persistence changes.
+
 ## Phase 45 — GitHub updates
 
 Unauthenticated GET https://api.github.com/repos/CraftoGamerz/BillTurn/releases/latest. Require stable vX.Y.Z, release body and BillTurn-vX.Y.Z.apk with matching GitHub download URL, size and sha256 digest. Validate package, installed signer and higher versionCode before Android installer. No financial data sent.

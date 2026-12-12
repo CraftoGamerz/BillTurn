@@ -1,5 +1,15 @@
 # BillTurn Frontend Guidelines
 
+## Phase 46 — Rooms and invitations
+
+One scrollable room chooser with active and default indicators, explicit actions, busy/error states and a searchable list. Use deep winter blues and bright summer citrus on warm dark surfaces, decorative sun without covering controls. Respect reduced motion. Bound initial catalogue rows while preserving search and more results.
+
+Animate clipped content height and use a measured, non-bouncing entrance for panels. Use native slide transitions for Settings and Rooms.
+
+46.3 Remove the Home live time badge and skeleton placeholder. Retain offline and error feedback.
+
+Avoid animated placeholders in inactive tabs and expensive hidden sheets. Reuse static styles within each season.
+
 ## Phase 45 — GitHub updates
 
 Use a dismissible update sheet, Lucide download icon, scrollable plain text notes and explicit progress, permission and retry states. Keep the Home approval row clear of floating actions.

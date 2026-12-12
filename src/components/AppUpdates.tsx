@@ -1,10 +1,10 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {AppState, Modal, NativeModules, Platform, ScrollView, Text, View} from 'react-native';
+import {AppState, Linking, Switch, Modal, NativeModules, Platform, ScrollView, Text, View} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system';
 import {Download} from 'lucide-react-native';
 import {create} from 'zustand';
-import {latestEndpoint, readRelease, Release} from '../services/releasePolicy';
+import {repo, latestEndpoint, readRelease, Release} from '../services/releasePolicy';
 import {useAppTheme} from '../theme/useAppTheme';
 import {Button} from './Button';
 import {Card} from './Card';
@@ -12,6 +12,7 @@ import {Card} from './Card';
 const installer = NativeModules.UpdateInstaller;
 const supported = Platform.OS === 'android' && !!installer;
 const lastKey = 'billturn:lastReleaseCheck';
+const autoKey = 'billturn:autoReleaseCheck';
 const laterKey = 'billturn:releaseLater';
 const useCheck = create<{request: number; checking: boolean; message: string}>(() => ({
   request: 0, checking: false, message: '',
@@ -19,14 +20,29 @@ const useCheck = create<{request: number; checking: boolean; message: string}>((
 
 export function UpdateSettings() {
   const {checking, message} = useCheck();
+  const {palette}=useAppTheme();
+  const [automatic,setAutomatic]=useState<boolean|null>(null);
+  useEffect(()=>{void AsyncStorage.getItem(autoKey).then(value=>setAutomatic(value!=='off')).catch(()=>setAutomatic(true));},[]);
   if (!supported) return null;
   return <Card>
     <Text style={{color:'#F5F7FF',fontSize:17,fontWeight:'700'}}>App updates</Text>
     <Text style={{color:'#B0BDD7',marginVertical:10}} accessibilityLiveRegion="polite">
       BillTurn {installer.version}{message ? ' · ' + message : ''}
     </Text>
+    <View style={{flexDirection:'row',alignItems:'center',marginBottom:12}}>
+      <Text style={{color:'#DBE3F7',flex:1}}>Check automatically</Text>
+      <Switch accessibilityLabel="Check automatically" trackColor={{true:palette.primary,false:palette.border}}
+        value={automatic!==false} disabled={automatic===null} onValueChange={value=>{
+          setAutomatic(value);
+          void AsyncStorage.setItem(autoKey,value?'on':'off').catch(()=>{
+            setAutomatic(!value);useCheck.setState({message:'Could not save this setting.'});
+          });
+        }}/>
+    </View>
     <Button variant="outline" disabled={checking} title={checking?'Checking…':'Check for updates'}
       onPress={()=>useCheck.setState(s=>({request:s.request+1}))} />
+    <Button title="Release history" variant="outline" style={{marginTop:8}}
+      onPress={async()=>{await Linking.openURL('https://github.com/'+repo+'/releases');}}/>
   </Card>;
 }
 
@@ -50,6 +66,7 @@ export function UpdatePrompt() {
       const controller = new AbortController();
       const timer = setTimeout(()=>controller.abort(),12000);
       try {
+        if (!manual && await AsyncStorage.getItem(autoKey)==='off')return;
         const last = Number(await AsyncStorage.getItem(lastKey).catch(()=>null));
         const elapsed = Date.now()-last;
         if (!manual && elapsed >= 0 && elapsed < 6*3600000) return;
@@ -65,7 +82,7 @@ export function UpdatePrompt() {
         }
         const later = await AsyncStorage.getItem(laterKey).catch(()=>null);
         useCheck.setState({message:`Version ${next.version} available`});
-        if (alive && (manual || later !== next.version)) {
+        if (alive && (manual || (later !== next.version && await AsyncStorage.getItem(autoKey)!=='off'))) {
           setNotice('');
           setRelease(next);
         }

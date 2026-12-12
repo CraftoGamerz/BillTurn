@@ -1,5 +1,14 @@
 # BillTurn TODO
 
+## Phase 46 — Rooms and invitations
+
+- [x] 46.1 `done` — Traced existing membership, add-item and release paths.
+- [x] 46.2 `done` — Signup, rooms and invites.
+- [x] 46.3 `done` — Picker, seasons, motion and update settings.
+- [x] 46.4 `done` — Test and build.
+- [x] 46.4a `done` — Optimize navigation and ledger reads, validate and rebuild. TypeScript and 133 tests passed. Verified signing, alignment and Android 14 startup. Offline fixture covered tabs, expense detail reopening, picker, member scrolling and invite confirmation. Live account and cross-device tests remain unverified.
+- [ ] 46.5 `in progress` — Publish and verify.
+
 ## Phase 45 — GitHub updates
 
 - [x] 45.1 `done` — Confirmed empty public repo and GitHub identity.

@@ -52,12 +52,12 @@ test('closed-app payment push is driven by pending payment creation', () => {
   assert.match(manifest, /payment-requests/);
 });
 
-test('Home shows Firestore listener health instead of an expense-date sync guess', () => {
+test('Home warns when offline and leaves live sync time in Settings', () => {
   const home = read('src/screens/HomeScreen.tsx');
   const store = read('src/store/useBillTurnStore.ts');
   assert.match(home, /syncStatus/);
-  assert.match(home, /Offline cache/);
-  assert.doesNotMatch(home, /latestCreatedAt|latestSyncLabel/);
+  assert.match(home, /Offline · Showing saved balances/);
+  assert.doesNotMatch(home, /latestCreatedAt|latestSyncLabel|syncBadge|lastSyncedAt|<Activity /);
   assert.match(store, /includeMetadataChanges: true/);
   assert.match(store, /lastSyncedAt/);
   assert.match(store, /markSyncError/);
@@ -78,8 +78,8 @@ test('compact expense controls and direction-locked admin swipe remain available
 
 test('adaptive icon uses a padded alpha foreground and bumped release version', () => {
   const appConfig = JSON.parse(read('app.json'));
-  assert.equal(appConfig.expo.version, '1.0.13');
-  assert.equal(appConfig.expo.android.versionCode, 14);
+  assert.equal(appConfig.expo.version, '1.0.14');
+  assert.equal(appConfig.expo.android.versionCode, 15);
   assert.equal(appConfig.expo.android.adaptiveIcon.foregroundImage, './assets/adaptive-icon-safe.png');
   const icon = fs.readFileSync(path.join(root, 'assets/adaptive-icon-safe.png'));
   assert.equal(icon.subarray(1, 4).toString('ascii'), 'PNG');
