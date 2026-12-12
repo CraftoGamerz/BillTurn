@@ -7,7 +7,7 @@
 - [x] 45.3 `done` — 128 tests, TypeScript, native build, lint, signing continuity and alignment passed.
 - [x] 45.4 `done` — Audit and push.
 
-- [ ] 45.5 `in progress` — Recover interrupted upload and verify GitHub release.
+- [x] 45.5 `done` — Published v1.0.13 after verifying SHA-256, size and release metadata. The live feed passes the app parser for older and current versions. Android 14 launched the APK. Full in-app installer handoff on a physical device remains untested.
 
 ## Phase 44 — Minimal interface
 
