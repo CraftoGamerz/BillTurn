@@ -4,6 +4,8 @@
 
 Provide GitHub version control and an optional Android update with release highlights. Protect private files and preserve signing identity. Remove the overlapping Home add shortcut while retaining both direct actions.
 
+Support controlled staging of the same signed APK in parts when a single upload repeatedly resets.
+
 ## Phase 44 — Minimal interface
 
 Simplify the full app with a consistent financial hierarchy, quieter surfaces and meaningful icons. Preserve ledger behavior, routes and accessibility.

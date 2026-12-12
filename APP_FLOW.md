@@ -4,6 +4,8 @@
 
 On launch or resume check stable releases quietly. Show Good news with version, feature notes, Later and Update. Settings → App updates checks manually. Download in private cache, verify, ask Android for permission if needed, then user confirms installation. Errors allow retry. Home uses direct add/payment buttons.
 
+No client changes. Only the verified complete APK is published.
+
 ## Phase 44 — Minimal interface
 
 Keep all routes, actions, permissions and states. Emphasize room → net balance → cycle totals → actions on Home, then consistent headings and compact sections on secondary screens and sheets.

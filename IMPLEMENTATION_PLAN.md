@@ -4,6 +4,8 @@
 
 45.1 Verify repo and identity. 45.2 After verification, add release checks, installer, Settings and Home correction. 45.3 Test and build signed release. 45.4 Audit public source, commit and push main under CraftoGamerz. Publish release only if requested.
 
+45.5 After source push, stage APK parts and verify the reassembled draft, remove staging assets and publish stable release.
+
 ## Phase 44 — Minimal interface
 
 44.1 Inspect phase 43 and document scope. 44.2 After review, implement shared theme, icons, navigation and hierarchy throughout screens and sheets. 44.3 After UI checks, test, build and verify Android release.

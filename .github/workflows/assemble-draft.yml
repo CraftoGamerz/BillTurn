@@ -1,0 +1,47 @@
+name: Assemble signed draft APK
+on:
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: Numeric draft release ID
+        required: true
+      version:
+        description: Version without v
+        required: true
+      sha256:
+        description: SHA256 of the signed APK before splitting
+        required: true
+permissions:
+  contents: write
+jobs:
+  assemble:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Assemble and verify the signed APK in a draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ID: ${{ inputs.release_id }}
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$ID" =~ ^[0-9]+$ && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$SHA" =~ ^[0-9a-f]{64}$ ]]
+          path="repos/$REPO/releases/$ID"
+          file="BillTurn-v$VERSION.apk"
+          gh api "$path" > draft.json
+          jq -e --arg tag "v$VERSION" '.draft and .tag_name == $tag' draft.json
+          jq -r --arg prefix "$file.part" '.assets | sort_by(.name)[] | select(.name | startswith($prefix)) | .id' draft.json > parts
+          test -s parts
+          while read -r asset; do
+            gh api "repos/$REPO/releases/assets/$asset" -H 'Accept: application/octet-stream' >> "$file"
+          done < parts
+          echo "$SHA  $file" | sha256sum -c -
+          gh api "$path" --jq '.draft' | grep -x true
+          curl --fail --silent --show-error -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Content-Type: application/vnd.android.package-archive' --data-binary "@$file" \
+            "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=$file" |
+            jq -e --arg hash "sha256:$SHA" '.digest == $hash'

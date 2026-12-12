@@ -4,6 +4,8 @@
 
 Unauthenticated GET https://api.github.com/repos/CraftoGamerz/BillTurn/releases/latest. Require stable vX.Y.Z, release body and BillTurn-vX.Y.Z.apk with matching GitHub download URL, size and sha256 digest. Validate package, installed signer and higher versionCode before Android installer. No financial data sent.
 
+Reassemble ordered draft assets, verify expected SHA-256, upload full APK to draft. Never auto-publish.
+
 ## Phase 44 — Minimal interface
 
 Presentation only. No changes to persistence, permissions, calculations or synchronization.

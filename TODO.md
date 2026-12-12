@@ -5,7 +5,9 @@
 - [x] 45.1 `done` — Confirmed empty public repo and GitHub identity.
 - [x] 45.2 `done` — Update channel and UI.
 - [x] 45.3 `done` — 128 tests, TypeScript, native build, lint, signing continuity and alignment passed.
-- [ ] 45.4 `in progress` — Audit and push.
+- [x] 45.4 `done` — Audit and push.
+
+- [ ] 45.5 `in progress` — Recover interrupted upload and verify GitHub release.
 
 ## Phase 44 — Minimal interface
 

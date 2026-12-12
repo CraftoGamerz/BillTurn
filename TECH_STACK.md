@@ -4,6 +4,8 @@
 
 BillTurn 1.0.13 Android 14 (versionCode), existing Expo FileSystem, Kotlin React Native bridge and AndroidX FileProvider. GitHub Releases for CraftoGamerz/BillTurn, main branch. No token in app.
 
+Manual GitHub Actions workflow on main, with gh CLI and sha256sum. Signing keys stay local.
+
 ## Phase 44 — Minimal interface
 
 Reuse installed Lucide React Native, theme helpers, Reanimated and signed Android build. No new dependencies.
