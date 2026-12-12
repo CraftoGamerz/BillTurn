@@ -7,7 +7,7 @@
 - [x] 46.3 `done` — Picker, seasons, motion and update settings.
 - [x] 46.4 `done` — Test and build.
 - [x] 46.4a `done` — Optimize navigation and ledger reads, validate and rebuild. TypeScript and 133 tests passed. Verified signing, alignment and Android 14 startup. Offline fixture covered tabs, expense detail reopening, picker, member scrolling and invite confirmation. Live account and cross-device tests remain unverified.
-- [ ] 46.5 `in progress` — Publish and verify.
+- [x] 46.5 `done` — Published v1.0.14 at 77c1b03. Verified live invite page, signed APK digest and update discovery for 1.0.13 vs 1.0.14.
 
 ## Phase 45 — GitHub updates
 
