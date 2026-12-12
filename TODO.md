@@ -5,7 +5,7 @@
 - [x] 47.1 `done` — Traced prompt, delays and saved dismissal.
 - [x] 47.2 `done` — Layout and launch checks.
 - [x] 47.3 `done` — TypeScript, 134 tests, Android 14 simulated long notes, resume, opt-out, manual check and signed APK launch passed.
-- [ ] 47.4 `in progress` — Publish and verify.
+- [x] 47.4 `done` — Published v1.0.15 and verified the live APK digest, size and detection from v1.0.14.
 
 ## Phase 46 — Rooms and invitations
 
