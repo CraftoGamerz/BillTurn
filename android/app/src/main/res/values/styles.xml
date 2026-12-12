@@ -1,0 +1,46 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+  <style name="AppThemeBase" parent="Theme.AppCompat.NoActionBar">
+    <item name="android:textColor">#F5F7FF</item>
+    <item name="android:colorBackground">#0B1217</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:navigationBarColor">#0B1217</item>
+    <item name="colorAccent">#C4BCFF</item>
+    <item name="android:colorAccent">#C4BCFF</item>
+    <item name="alertDialogTheme">@style/BillTurnAlertDialog</item>
+    <item name="android:alertDialogTheme">@style/BillTurnPlatformDialog</item>
+    <item name="android:datePickerDialogTheme">@style/BillTurnDatePicker</item>
+    <item name="android:editTextStyle">@style/ResetEditText</item>
+    <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
+    <item name="colorPrimary">@color/colorPrimary</item>
+    <item name="android:statusBarColor">#0B1217</item>
+  </style>
+  <style name="AppTheme" parent="AppThemeBase" />
+  <style name="ResetEditText" parent="@android:style/Widget.EditText">
+    <item name="android:padding">0dp</item>
+    <item name="android:textColorHint">#c8c8c8</item>
+    <item name="android:textColor">#F5F7FF</item>
+  </style>
+  <style name="BillTurnAlertDialog" parent="Theme.AppCompat.Dialog.Alert">
+    <item name="android:colorBackground">#16232A</item>
+    <item name="android:textColorPrimary">#F5F7FF</item>
+    <item name="android:textColorSecondary">#DBE3F7</item>
+    <item name="colorAccent">#C4BCFF</item>
+    <item name="android:windowMinWidthMajor">88%</item>
+    <item name="android:windowMinWidthMinor">88%</item>
+  </style>
+  <style name="BillTurnPlatformDialog" parent="android:style/Theme.Material.Dialog.Alert">
+    <item name="android:colorBackground">#16232A</item>
+    <item name="android:textColorPrimary">#F5F7FF</item>
+    <item name="android:textColorSecondary">#DBE3F7</item>
+    <item name="android:colorAccent">#C4BCFF</item>
+  </style>
+  <style name="BillTurnDatePicker" parent="android:style/Theme.Material.Dialog.Alert">
+    <item name="android:colorBackground">#16232A</item>
+    <item name="android:textColorPrimary">#F5F7FF</item>
+    <item name="android:textColorSecondary">#DBE3F7</item>
+    <item name="android:colorAccent">#A89AFF</item>
+  </style>
+  <style name="Theme.App.SplashScreen" parent="AppTheme">
+    <item name="android:windowBackground">@drawable/ic_launcher_background</item>
+  </style>
+</resources>

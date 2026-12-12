@@ -1,0 +1,73 @@
+{
+  "name": "billturn",
+  "version": "1.0.13",
+  "main": "index.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/expenseAccounting.test.ts tests/expensePresentation.test.ts tests/notificationPolicy.test.js tests/chartMath.test.ts tests/releaseSafety.test.js tests/moneyInput.test.ts tests/guestInsights.test.ts tests/taskRotation.test.ts tests/expenseUpgrade.test.ts tests/catalogueRanking.test.ts tests/expenseReliability.test.ts tests/settlementUpgrade.test.ts tests/dashboardInsights.test.ts tests/sessionHardening.test.ts tests/httpAuthority.test.js tests/sessionStore.test.ts tests/uiExtension.test.ts tests/finalPolish.test.ts tests/creatorControls.test.ts tests/itemFunding.test.ts tests/sparkCodec.test.ts tests/fabPolicy.test.ts tests/itemPicker.test.ts tests/releasePolicy.test.ts",
+    "build:server": "tsc -p tsconfig.server.json",
+    "test:emulator": "tsx --test --test-concurrency=1 tests/sparkAuthority.integration.ts tests/firestorePrivacy.test.js tests/paymentSettlement.integration.ts tests/expenseRequest.integration.ts tests/financialAuthority.integration.ts",
+    "test:http-emulator": "tsx --test tests/httpAuthority.integration.ts"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "1.23.1",
+    "@react-native-community/datetimepicker": "8.2.0",
+    "@react-native-firebase/app": "^21.6.0",
+    "@react-native-firebase/auth": "^21.6.0",
+    "@react-native-firebase/firestore": "^21.6.0",
+    "@react-native-firebase/messaging": "^21.14.0",
+    "@react-native-google-signin/google-signin": "^13.1.0",
+    "@react-navigation/bottom-tabs": "^7.2.0",
+    "@react-navigation/material-top-tabs": "^7.6.14",
+    "@react-navigation/native": "^7.0.14",
+    "@react-navigation/native-stack": "^7.2.0",
+    "expo": "~52.0.30",
+    "expo-build-properties": "~0.13.2",
+    "expo-clipboard": "~7.0.1",
+    "expo-haptics": "~14.0.1",
+    "expo-notifications": "^0.29.14",
+    "expo-status-bar": "~2.0.1",
+    "lucide-react-native": "^0.475.0",
+    "react": "18.3.1",
+    "react-native": "0.76.9",
+    "react-native-gesture-handler": "~2.20.2",
+    "react-native-keyboard-aware-scroll-view": "^0.9.5",
+    "react-native-pager-view": "6.5.1",
+    "react-native-reanimated": "3.16.7",
+    "react-native-safe-area-context": "4.12.0",
+    "react-native-screens": "~4.4.0",
+    "react-native-svg": "15.8.0",
+    "zustand": "^5.0.3",
+    "expo-file-system": "18.0.12"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@types/react": "~18.3.12",
+    "tsx": "^4.23.12",
+    "typescript": "^5.3.3"
+  },
+  "overrides": {
+    "nanoid": "3.3.18",
+    "postcss": "8.5.23",
+    "tar": "7.5.22",
+    "uuid": "11.1.1",
+    "@expo/plist": {
+      "@xmldom/xmldom": "0.9.12"
+    },
+    "shell-quote": "1.12.0",
+    "@grpc/grpc-js": "1.14.6",
+    "brace-expansion@1": "1.1.21",
+    "brace-expansion@2": "2.1.7",
+    "compression": "1.8.2",
+    "fast-uri": "3.1.8",
+    "js-yaml@3": "3.15.2",
+    "js-yaml@4": "4.3.2",
+    "source-map-js": "1.2.2",
+    "undici": "6.28.1"
+  },
+  "private": true
+}

@@ -1,0 +1,527 @@
+rules_version = '2';
+
+// ============================================================================
+// BillTurn — Firestore Security Rules (Nested Architecture)
+// Project: billturn-007
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------- helpers --------------------------------
+    // Console-only global pauses plus creator-owned room switches. Missing flags stay enabled.
+    function globalEnabled(feature) {
+      let path = /databases/$(database)/documents/appConfig/controls;
+      return !exists(path) || get(path).data.get('features', {}).get(feature, true) == true;
+    }
+    function enabled(roomId, feature) {
+      return globalEnabled(feature) && (isOwner(roomId) || get(/databases/$(database)/documents/rooms/$(roomId)).data.get('roomRules', {}).get('features', {}).get(feature, true) == true);
+    }
+    function validFeatures(v) {
+      return v is map && v.keys().hasOnly(['expenses','payments','tasks','catalogue','joining','reminders','exports'])
+        && v.get('expenses', true) is bool && v.get('payments', true) is bool
+        && v.get('tasks', true) is bool && v.get('catalogue', true) is bool
+        && v.get('joining', true) is bool && v.get('reminders', true) is bool && v.get('exports', true) is bool;
+    }
+    match /appConfig/controls {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    // Helper to check if a user is a member of a room
+    // Path: /rooms/{roomId}/members/{roomId}_{uid}
+    function isMember(roomId) {
+      let memberPath = /databases/$(database)/documents/rooms/$(roomId)/members/$(roomId + '_' + uid());
+      return isSignedIn() && exists(memberPath) && get(memberPath).data.isActive == true
+        && !get(/databases/$(database)/documents/rooms/$(roomId)).data.get('isDeleted', false);
+    }
+
+    function isAdmin(roomId) {
+      let memberPath = /databases/$(database)/documents/rooms/$(roomId)/members/$(roomId + '_' + uid());
+      return isMember(roomId) && (get(memberPath).data.role == 'admin' || get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerIds.hasAny([uid()]));
+    }
+
+    function isOwner(roomId) {
+      return isMember(roomId) && get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerIds.hasAny([uid()]);
+    }
+
+    function canViewAll(roomId) {
+      return isOwner(roomId) || (isAdmin(roomId)
+        && get(/databases/$(database)/documents/rooms/$(roomId)/members/$(roomId + '_' + uid())).data.get('canViewAllExpenses', false) == true);
+    }
+
+    function canReadFinancial(roomId) {
+      return isMember(roomId) && (canViewAll(roomId)
+        || resource.data.get('involvedMemberIds', []).hasAny([roomId + '_' + uid()]));
+    }
+
+    function validAudience(v, roomId) {
+      return v.involvedMemberIds is list && v.involvedMemberIds.size() > 0
+        && v.involvedMemberIds.size() <= 500
+        && v.involvedMemberIds.hasAny([roomId + '_' + uid()]);
+    }
+
+    function isValidText(v) {
+      return v is string && v.size() > 0 && v.size() <= 500;
+    }
+
+    // Money values are always positive and bounded to prevent overflow / nonsense.
+    function validAmount(v) {
+      return v is number && v > 0 && v <= 10000000;
+    }
+
+    function validPrice(v) {
+      return v is number && v >= 0 && v <= 10000000;
+    }
+
+    function validFoodCatalogItem(v, roomId) {
+      return v.keys().hasOnly(['id','roomId','name','category','defaultPrice','isActive'])
+        && v.roomId is string && v.roomId == roomId
+        && isValidText(v.name)
+        && isValidText(v.category)
+        && (v.defaultPrice == null || validPrice(v.defaultPrice))
+        && v.isActive is bool;
+    }
+
+    // -------------------- document shape validators --------------------
+
+    // A member doc. v = request.resource.data; roomId is the URL segment.
+    function validMember(v, roomId) {
+      return v.keys().hasOnly(['id','roomId','userId','role','displayName','gmail','homeMode','isActive','avatarUrl','pushToken','canViewAllExpenses','canManageHomeMode','joinedAt','onboardedAt','dueRemindersEnabled'])
+        && v.roomId is string && v.roomId == roomId
+        && v.userId is string && v.userId.size() > 0
+        && v.role in ['admin', 'member']
+        && isValidText(v.displayName)
+        && v.gmail is string && v.gmail.size() <= 500
+        && v.homeMode is bool
+        && v.isActive is bool
+        && (v.avatarUrl is string || v.avatarUrl == null)
+        && (!v.keys().hasAny(['pushToken']) || (v.pushToken is string && v.pushToken.size() > 0 && v.pushToken.size() <= 4096) || v.pushToken == null)
+        && (!v.keys().hasAny(['canViewAllExpenses']) || v.canViewAllExpenses is bool)
+        && (!v.keys().hasAny(['canManageHomeMode']) || v.canManageHomeMode is bool)
+        && v.get('dueRemindersEnabled', true) is bool
+        && v.joinedAt is number;
+    }
+
+    function validEditWindow(room) {
+      let rules = room.get('roomRules', {});
+      let hours = rules.get('expenseEditWindowHours', 24);
+      let days = rules.get('overdueDays', 21);
+      let recovery = rules.get('overdueRecoveryPercent', 20);
+      return rules.keys().hasOnly(['spendingLimit','approvalThreshold','lockedCategories','expenseEditWindowHours','overdueDays','overdueRecoveryPercent','features','seasonTheme'])
+        && rules.get('seasonTheme', 'Normal') in ['Normal','Summer','Halloween','Winter']
+        && validFeatures(rules.get('features', {}))
+        && validPrice(rules.get('spendingLimit', 5000)) && validPrice(rules.get('approvalThreshold', 1000))
+        && rules.get('lockedCategories', []) is list && rules.get('lockedCategories', []).size() <= 100
+        && hours is int && hours >= 1 && hours <= 8760
+        && days is int && days >= 1 && days <= 3650
+        && recovery is int && recovery >= 1 && recovery <= 100;
+    }
+
+
+    // Spark ledger: canonical cent maps, never serialized presentation metadata.
+    function moneyMap(v, known, total) {
+      let values = v.values();
+      return v is map && v.size() > 0 && v.size() <= 8
+        && v.keys().hasOnly(known)
+        // Start as a float so forged int64 values cannot wrap the sum into a small total.
+        // Nonnegative integer operands plus bounded total enforce the bound on every entry.
+        && (0.0 + (values.size() <= 0 ? 0 : (values[0] is int && values[0] >= 0 ? values[0] : null))
+          + (values.size() <= 1 ? 0 : (values[1] is int && values[1] >= 0 ? values[1] : null))
+          + (values.size() <= 2 ? 0 : (values[2] is int && values[2] >= 0 ? values[2] : null))
+          + (values.size() <= 3 ? 0 : (values[3] is int && values[3] >= 0 ? values[3] : null))
+          + (values.size() <= 4 ? 0 : (values[4] is int && values[4] >= 0 ? values[4] : null))
+          + (values.size() <= 5 ? 0 : (values[5] is int && values[5] >= 0 ? values[5] : null))
+          + (values.size() <= 6 ? 0 : (values[6] is int && values[6] >= 0 ? values[6] : null))
+          + (values.size() <= 7 ? 0 : (values[7] is int && values[7] >= 0 ? values[7] : null))) == total;
+    }
+    function sparkRate() {
+      let path = /databases/$(database)/documents/_sparkRateLimits/$(uid());
+      return getAfter(path).data.lastWrite == request.time;
+    }
+    function sparkWrite(roomId) {
+      let roomPath = /databases/$(database)/documents/rooms/$(roomId);
+      return sparkRate() && getAfter(roomPath).data.financialRevision == get(roomPath).data.get('financialRevision', 0) + 1;
+    }
+    function sparkEnabled(roomId, feature) {
+      let room = get(/databases/$(database)/documents/rooms/$(roomId)).data;
+      let member = get(/databases/$(database)/documents/rooms/$(roomId)/members/$(roomId + '_' + request.auth.uid)).data;
+      return request.auth != null && member.isActive == true && !room.get('isDeleted',false)
+        && globalEnabled(feature) && (room.ownerIds.hasAny([request.auth.uid]) || room.get('roomRules',{}).get('features',{}).get(feature,true) == true);
+    }
+    function validSparkItem(v, roomId, expenseId) {
+      let room = get(/databases/$(database)/documents/rooms/$(roomId)).data;
+      let known = room.get('sparkMemberIds', []);
+      return v.keys().hasOnly(['id','roomId','sparkVersion','groupId','itemIndex','createdBy','createdAt','date','seasonId','title','note','name','totalCents','sharesCents','paidCents','involvedMemberIds','sourceJson','isUtility','kind','utilityPeriodStart','utilityPeriodEnd','serverCreatedAt'])
+        && v.sparkVersion == 1 && v.id == expenseId && v.roomId == roomId
+        && v.itemIndex is int && v.itemIndex >= 0 && v.itemIndex < 100
+        && expenseId == v.groupId + '__' + string(int(v.itemIndex))
+        && v.createdAt is number && v.date is number && v.date > 0 && v.date <= request.time.toMillis() + 86400000
+        && isValidText(v.title) && isValidText(v.name) && v.note is string && v.note.size() <= 500
+        && v.sourceJson is string && v.sourceJson.size() <= 50000
+        && v.isUtility is bool && v.kind in ['expense','loan']
+        && (!v.isUtility || !room.get('roomRules',{}).get('lockedCategories',[]).hasAny(['Electricity']))
+        && (v.kind != 'loan' || (v.itemIndex == 0 && !v.isUtility && v.paidCents.keys() == [roomId + '_' + v.createdBy] && v.sharesCents.size() == 1 && !v.sharesCents.keys().hasAny([roomId + '_' + v.createdBy])))
+        && v.utilityPeriodStart is string && v.utilityPeriodStart.size() <= 10
+        && v.utilityPeriodEnd is string && v.utilityPeriodEnd.size() <= 10
+        && v.seasonId == room.activeSeasonId
+        && v.totalCents is int && v.totalCents >= 0 && v.totalCents <= 1000000000
+        && moneyMap(v.sharesCents, known, v.totalCents) && moneyMap(v.paidCents, known, v.totalCents)
+        && v.involvedMemberIds is list && v.involvedMemberIds.size() <= 500
+        && v.involvedMemberIds.hasAll(v.sharesCents.keys()) && v.involvedMemberIds.hasAll(v.paidCents.keys())
+        && v.involvedMemberIds.hasAny([roomId + '_' + v.createdBy])
+        && v.involvedMemberIds.hasOnly(known);
+    }
+    function sparkAdminCanEdit(roomId) {
+      let room = get(/databases/$(database)/documents/rooms/$(roomId)).data;
+      let member = get(/databases/$(database)/documents/rooms/$(roomId)/members/$(roomId + '_' + request.auth.uid)).data;
+      let owner = room.ownerIds.hasAny([request.auth.uid]);
+      return (owner || member.role == 'admin') && (owner || member.get('canViewAllExpenses',false)
+        || resource.data.get('involvedMemberIds',[]).hasAny([roomId + '_' + request.auth.uid]));
+    }
+    function validSparkEdit(v, roomId) {
+      let room = get(/databases/$(database)/documents/rooms/$(roomId)).data;
+      let changed = v.diff(resource.data).affectedKeys();
+      let known = room.get('sparkMemberIds', []);
+      return changed.hasOnly(['title','note','name','date','sourceJson','sharesCents','paidCents','totalCents','involvedMemberIds','isUtility','utilityPeriodStart','utilityPeriodEnd'])
+        && resource.data.kind != 'loan' && resource.data.seasonId == room.activeSeasonId
+        && isValidText(v.title) && isValidText(v.name) && v.note is string && v.note.size() <= 500
+        && v.sourceJson is string && v.sourceJson.size() <= 50000 && v.isUtility is bool
+        && (!v.isUtility || !room.get('roomRules',{}).get('lockedCategories',[]).hasAny(['Electricity']))
+        && v.date is number && v.date > 0 && v.date <= request.time.toMillis()+86400000
+        && v.utilityPeriodStart is string && v.utilityPeriodStart.size() <= 10 && v.utilityPeriodEnd is string && v.utilityPeriodEnd.size() <= 10
+        && (!changed.hasAny(['totalCents','sharesCents','paidCents']) || (v.totalCents is int && v.totalCents >= 0 && v.totalCents <= 1000000000
+          && moneyMap(v.sharesCents,known,v.totalCents) && moneyMap(v.paidCents,known,v.totalCents)))
+        && v.involvedMemberIds is list && v.involvedMemberIds.size() <= 500
+        && v.involvedMemberIds.hasAll(v.sharesCents.keys()) && v.involvedMemberIds.hasAll(v.paidCents.keys())
+        && v.involvedMemberIds.hasAny([roomId + '_' + resource.data.createdBy]) && v.involvedMemberIds.hasOnly(known);
+    }
+    function sparkEditable(roomId) {
+      let room = get(/databases/$(database)/documents/rooms/$(roomId)).data;
+      return resource.data.get('sparkVersion', 0) == 1
+        && resource.data.serverCreatedAt > room.get('sparkLastApprovalAt', timestamp.date(1970,1,1))
+        && request.time < resource.data.serverCreatedAt + duration.value(room.get('roomRules', {}).get('expenseEditWindowHours',24), 'h');
+    }
+    function sparkDeletable(roomId) {
+      let room = get(/databases/$(database)/documents/rooms/$(roomId)).data;
+      let loan = resource.data.get('kind', 'expense') == 'loan';
+      return resource.data.get('sparkVersion', 0) == 1
+        && resource.data.serverCreatedAt > room.get('sparkLastApprovalAt', timestamp.date(1970,1,1))
+        && (isOwner(roomId) || sparkEditable(roomId))
+        && (loan
+          ? sparkEnabled(roomId, 'payments') && (isOwner(roomId) || resource.data.createdBy == uid())
+          : sparkEnabled(roomId, 'expenses') && sparkAdminCanEdit(roomId));
+    }
+    function validSparkPayment(v, roomId, id) {
+      return v.keys().hasOnly(['id','roomId','seasonId','fromMemberId','toMemberId','amount','method','note','status','createdAt','allocations','offsetAllocations','creditAmount','involvedMemberIds','sparkCashVersion','reviewedAtServer','isAdminAdjustment','approvedByMemberId'])
+        && v.id == id && v.roomId == roomId && v.sparkCashVersion == 1
+        && v.fromMemberId is string && v.toMemberId is string && v.fromMemberId != v.toMemberId
+        && v.amount is number && v.amount > 0 && v.amount <= 10000000 && v.amount == int(v.amount * 100 + 0.5) / 100.0
+        && v.method is string && v.method.size() > 0 && v.method.size() <= 50 && v.note is string && v.note.size() <= 500
+        && v.createdAt is number && v.createdAt >= request.time.toMillis()-60000 && v.createdAt <= request.time.toMillis()+60000
+        && v.allocations == [] && v.offsetAllocations == [] && v.creditAmount == 0
+        && v.seasonId == get(/databases/$(database)/documents/rooms/$(roomId)).data.activeSeasonId
+        && get(/databases/$(database)/documents/rooms/$(roomId)/members/$(v.toMemberId)).data.isActive == true;
+    }
+    match /_sparkRateLimits/{userId} {
+      allow get: if isSignedIn() && userId == uid();
+      allow create: if isSignedIn() && userId == uid()
+        && request.resource.data.keys().hasOnly(['window','lastWrite','count'])
+        && request.resource.data.window == request.time && request.resource.data.lastWrite == request.time && request.resource.data.count == 1;
+      allow update: if isSignedIn() && userId == uid()
+        && request.resource.data.keys().hasOnly(['window','lastWrite','count']) && request.resource.data.lastWrite == request.time
+        && ((request.time >= resource.data.window + duration.value(60,'s') && request.resource.data.window == request.time && request.resource.data.count == 1)
+          || (request.time < resource.data.window + duration.value(60,'s') && request.resource.data.window == resource.data.window
+            && request.resource.data.count == resource.data.count + 1 && request.resource.data.count <= 60));
+      allow list, delete: if false;
+    }
+
+    // ------------------------------------------------------------- rooms ----
+    match /rooms/{roomId} {
+      // A signed-in person needs to validate an invite code before joining.
+      // Listing rooms remains private to existing members.
+      allow get: if isSignedIn();
+      allow list: if isMember(roomId) || (isSignedIn() && resource.data.ownerIds.hasAny([uid()]));
+
+      // Allow room creation — validate shape so forged/nonsense rooms are rejected.
+      allow create: if isSignedIn()
+        && validEditWindow(request.resource.data)
+        && request.resource.data.get('id', roomId) == roomId
+        && request.resource.data.keys().hasOnly(['id','name','currency','activeSeasonId','ownerIds','createdAt','roomRules','privacySchemaVersion'])
+        && request.resource.data.ownerIds == [uid()]
+        && isValidText(request.resource.data.name)
+        && request.resource.data.currency is string
+        && request.resource.data.currency.size() > 0
+        && request.resource.data.currency.size() <= 10
+        && request.resource.data.activeSeasonId is string
+        && request.resource.data.activeSeasonId.size() > 0
+        && request.resource.data.createdAt is number;
+
+      // Only owners/admins can change room settings. Any active member may record
+      // lastElectricityEndDate when submitting an electricity bill (addExpense).
+      allow update: if (
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['financialRevision','sparkMemberIds']) && isAdmin(roomId)
+        && validEditWindow(request.resource.data)
+        && isValidText(request.resource.data.name)
+        && request.resource.data.currency is string && request.resource.data.currency.size() > 0 && request.resource.data.currency.size() <= 10
+        && (isOwner(roomId) || request.resource.data.get('roomRules', {}).get('features', {}) == resource.data.get('roomRules', {}).get('features', {}))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','currency','activeSeasonId','roomRules','privacySchemaVersion'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['isDeleted']) || isOwner(roomId))
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['activeSeasonId'])
+          || (
+            request.resource.data.activeSeasonId is string
+            && existsAfter(/databases/$(database)/documents/rooms/$(roomId)/seasons/$(request.resource.data.activeSeasonId))
+          )
+        )
+      );
+      allow update: if isMember(roomId) && (
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sparkMemberIds','sparkAddedMemberId'])
+          && request.resource.data.sparkAddedMemberId is string
+          && request.resource.data.sparkMemberIds == resource.data.get('sparkMemberIds', []).concat([request.resource.data.sparkAddedMemberId])
+          && request.resource.data.sparkMemberIds.size() <= 500
+          && request.resource.data.sparkMemberIds.toSet().size() == request.resource.data.sparkMemberIds.size()
+          && get(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.resource.data.sparkAddedMemberId)).data.isActive == true
+          && get(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.resource.data.sparkAddedMemberId)).data.roomId == roomId)
+        || (sparkRate() && request.resource.data.financialRevision == resource.data.get('financialRevision', 0) + 1
+          && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['financialRevision'])
+            || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['financialRevision','sparkLastApprovalAt','sparkLastPaymentId'])
+              && request.resource.data.sparkLastApprovalAt == request.time
+              && getAfter(/databases/$(database)/documents/rooms/$(roomId)/payments/$(request.resource.data.sparkLastPaymentId)).data.status == 'approved'
+              && getAfter(/databases/$(database)/documents/rooms/$(roomId)/payments/$(request.resource.data.sparkLastPaymentId)).data.reviewedAtServer == request.time)
+            || (isOwner(roomId) && request.resource.data.isDeleted == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['financialRevision','isDeleted']))))
+      );
+      allow delete: if false;
+
+      // ----------------------------------------------------------- members ----
+      match /pushTokens/{memberId} {
+        allow get: if isMember(roomId) && memberId == roomId + '_' + uid();
+        allow create, update: if isMember(roomId) && memberId == roomId + '_' + uid()
+          && request.resource.data.keys().hasOnly(['token'])
+          && (request.resource.data.token == null || (request.resource.data.token is string && request.resource.data.token.size() > 0 && request.resource.data.token.size() <= 4096));
+        allow delete: if isMember(roomId) && memberId == roomId + '_' + uid();
+        allow list: if false;
+      }
+      match /members/{memberId} {
+        allow get: if isMember(roomId) || (isSignedIn() && memberId == roomId + '_' + uid());
+        allow list: if isMember(roomId);
+
+        // First member (owner bootstrapping their own admin membership) or invited
+        // by admin. The parent room doc must exist so members can't be forged into
+        // thin air, and role + shape are validated so a self-joiner can't escalate.
+        allow create: if isSignedIn()
+          && !request.resource.data.keys().hasAny(['pushToken'])
+          && exists(/databases/$(database)/documents/rooms/$(roomId))
+          && memberId == roomId + '_' + request.resource.data.userId
+          && validMember(request.resource.data, roomId)
+          && (
+            // Owner bootstrapping their own admin membership during room creation.
+            (request.resource.data.userId == uid()
+              && request.resource.data.role == 'admin'
+              && get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerIds.hasAny([uid()])
+              && !exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(roomId + '_' + uid())))
+            ||
+            // Self-join as a regular member.
+            (request.resource.data.userId == uid()
+              && request.resource.data.role == 'member' && enabled(roomId, 'joining')
+              && !get(/databases/$(database)/documents/rooms/$(roomId)).data.get('isDeleted', false))
+            ||
+            // An admin provisioning a member.
+            isOwner(roomId)
+          )
+          && (isOwner(roomId) || !request.resource.data.get('canViewAllExpenses', false))
+          && !request.resource.data.get('homeMode', false)
+          && (isOwner(roomId) || request.resource.data.get('canManageHomeMode', true) == true);
+
+        // Members can update their own profile, admins can update anyone
+        allow update: if (
+          isOwner(roomId)
+          && validMember(request.resource.data, roomId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.roomId == resource.data.roomId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role','canViewAllExpenses','canManageHomeMode','displayName','isActive','gmail','avatarUrl','onboardedAt','dueRemindersEnabled','homeMode'])
+          && (!get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerIds.hasAny([resource.data.userId])
+            || ((request.resource.data.role == resource.data.role || request.resource.data.role == 'admin') && request.resource.data.isActive))
+        ) || (
+          isAdmin(roomId) && validMember(request.resource.data, roomId)
+          && !get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerIds.hasAny([resource.data.userId])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+        ) || (
+          isMember(roomId) && resource.data.userId == uid()
+          && (!get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerIds.hasAny([uid()]) || request.resource.data.isActive == true)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.roomId == resource.data.roomId
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['displayName', 'gmail', 'avatarUrl', 'isActive', 'onboardedAt', 'dueRemindersEnabled'])
+          && validMember(request.resource.data, roomId)
+          && (!request.resource.data.keys().hasAny(['pushToken']) || (request.resource.data.pushToken is string && request.resource.data.pushToken.size() > 0 && request.resource.data.pushToken.size() <= 4096) || request.resource.data.pushToken == null)
+        );
+
+        allow update: if isMember(roomId) && memberId == roomId + '_' + uid()
+          && resource.data.get('canManageHomeMode',true) == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['homeMode'])
+          && request.resource.data.homeMode is bool;
+        allow delete: if isOwner(roomId) && !get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerIds.hasAny([resource.data.userId]);
+      }
+
+      // ------------------------------------------------------- foodCatalog ----
+      match /foodCatalog/{foodId} {
+        allow read: if isMember(roomId);
+        // Any active roommate can add a shared food while recording an expense.
+        // Only admins may alter or remove existing catalogue entries.
+        allow create: if isMember(roomId) && enabled(roomId, 'catalogue') && request.resource.data.get('id', foodId) == foodId && validFoodCatalogItem(request.resource.data, roomId);
+        allow update: if isAdmin(roomId) && enabled(roomId, 'catalogue') && request.resource.data.get('id', foodId) == foodId && validFoodCatalogItem(request.resource.data, roomId);
+        allow delete: if isAdmin(roomId) && enabled(roomId, 'catalogue');
+      }
+
+      // ----------------------------------------------------------- expenses ---
+      match /expenses/{expenseId} {
+        allow read: if canReadFinancial(roomId);
+        allow update: if resource.data.get('sparkVersion',0) != 1 && isOwner(roomId)
+          && request.resource.data.involvedMemberIds is list && request.resource.data.involvedMemberIds.size() <= 500
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['involvedMemberIds']);
+        allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sourceJson'])
+          && resource.data.get('sparkVersion',0) == 1 && sparkEnabled(roomId,'expenses') && sparkAdminCanEdit(roomId) && sparkWrite(roomId)
+          && request.resource.data.sourceJson is string && request.resource.data.sourceJson.size() <= 50000;
+
+        allow create: if sparkEnabled(roomId, request.resource.data.kind == 'loan' ? 'payments' : 'expenses') && sparkWrite(roomId)
+          && validSparkItem(request.resource.data,roomId,expenseId)
+          && request.resource.data.createdBy == uid() && request.resource.data.serverCreatedAt == request.time
+          && getAfter(/databases/$(database)/documents/rooms/$(roomId)/sparkGroups/$(request.resource.data.groupId)).data.createdBy == uid()
+          && getAfter(/databases/$(database)/documents/rooms/$(roomId)/sparkGroups/$(request.resource.data.groupId)).data.createdAt == request.time;
+        allow update: if sparkEnabled(roomId,'expenses') && sparkWrite(roomId) && sparkEditable(roomId)
+          && (resource.data.createdBy == uid() || sparkAdminCanEdit(roomId)) && validSparkEdit(request.resource.data,roomId);
+        allow delete: if sparkWrite(roomId) && sparkDeletable(roomId);
+      }
+      match /sparkGroups/{groupId} {
+        allow get: if isMember(roomId) && (!exists(/databases/$(database)/documents/rooms/$(roomId)/sparkGroups/$(groupId)) || resource.data.createdBy == uid() || canViewAll(roomId));
+        allow create: if isMember(roomId) && sparkWrite(roomId)
+          && request.resource.data.keys().hasOnly(['createdBy','createdAt','fingerprint'])
+          && request.resource.data.createdBy == uid() && request.resource.data.createdAt == request.time
+          && groupId.matches(roomId + '_' + uid() + '__[A-Za-z0-9_-]+')
+          && request.resource.data.fingerprint is string && request.resource.data.fingerprint.size() <= 900000;
+        allow update, delete, list: if false;
+      }
+      match /expenseRequests/{requestId} {
+        allow get: if isMember(roomId) && (!exists(/databases/$(database)/documents/rooms/$(roomId)/expenseRequests/$(requestId)) || resource.data.createdBy == uid());
+        allow write, list: if false;
+      }
+      match /payments/{paymentId} {
+        allow read: if canReadFinancial(roomId);
+        allow update: if resource.data.get('sparkCashVersion',0) != 1 && isOwner(roomId)
+          && request.resource.data.involvedMemberIds is list && request.resource.data.involvedMemberIds.size() <= 500
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['involvedMemberIds']);
+        allow get: if isMember(roomId) && !exists(/databases/$(database)/documents/rooms/$(roomId)/payments/$(paymentId)) && paymentId.matches(roomId + '_' + uid() + '__.*');
+        allow create: if isMember(roomId) && enabled(roomId,'payments') && sparkWrite(roomId)
+          && validSparkPayment(request.resource.data,roomId,paymentId)
+          && ((request.resource.data.fromMemberId == roomId + '_' + uid() && request.resource.data.status == 'pending'
+            && !request.resource.data.keys().hasAny(['reviewedAtServer','isAdminAdjustment','approvedByMemberId'])
+            && request.resource.data.involvedMemberIds == [request.resource.data.fromMemberId,request.resource.data.toMemberId])
+           || (isAdmin(roomId) && canViewAll(roomId) && request.resource.data.get('isAdminAdjustment',false) == true
+             && request.resource.data.amount <= 1 && request.resource.data.status == 'approved'
+             && request.resource.data.reviewedAtServer == request.time && request.resource.data.approvedByMemberId == roomId + '_' + uid()
+             && request.resource.data.involvedMemberIds.hasOnly([request.resource.data.fromMemberId,request.resource.data.toMemberId,roomId + '_' + uid()])
+             && request.resource.data.involvedMemberIds.hasAll([request.resource.data.fromMemberId,request.resource.data.toMemberId,roomId + '_' + uid()])
+             && getAfter(/databases/$(database)/documents/rooms/$(roomId)).data.sparkLastApprovalAt == request.time));
+        allow update: if isMember(roomId) && enabled(roomId,'payments') && sparkWrite(roomId)
+          && resource.data.status == 'pending'
+          && ((resource.data.get('sparkCashVersion',0) == 1 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAtServer']))
+            || (resource.data.get('sparkCashVersion',0) == 0 && request.resource.data.sparkCashVersion == 1
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAtServer','sparkCashVersion','allocations','offsetAllocations','creditAmount'])
+              && request.resource.data.allocations == [] && request.resource.data.offsetAllocations == [] && request.resource.data.creditAmount == 0))
+          && request.resource.data.reviewedAtServer == request.time
+          && ((resource.data.toMemberId == roomId + '_' + uid() && request.resource.data.status in ['approved','rejected'])
+            || (resource.data.fromMemberId == roomId + '_' + uid() && request.resource.data.status == 'cancelled'))
+          && (request.resource.data.status != 'approved' || getAfter(/databases/$(database)/documents/rooms/$(roomId)).data.sparkLastApprovalAt == request.time);
+        allow delete: if false;
+      }
+      match /pairLedgers/{pairId} {
+        allow read: if isMember(roomId) && (canViewAll(roomId)
+          || pairId.split('__').hasAny([roomId + '_' + uid()]));
+        allow create, update: if false;
+        allow delete: if false;
+      }
+
+      // -------------------------------------------------------------- tasks ---
+      match /tasks/{taskId} {
+        allow read: if isMember(roomId);
+        allow create: if isAdmin(roomId) && enabled(roomId, 'tasks')
+          && request.resource.data.keys().hasOnly(['id','roomId','title','rotationMemberIds','currentTurnMemberId','status','daysPerTurn','activeDays','rotationStartDate','lastUpdated','timezoneOffsetMinutes'])
+          && request.resource.data.roomId == roomId
+          && request.resource.data.get('id', taskId) == taskId
+          && isValidText(request.resource.data.title)
+          && request.resource.data.rotationMemberIds is list && request.resource.data.rotationMemberIds.size() > 0 && request.resource.data.rotationMemberIds.size() <= 500
+          && request.resource.data.currentTurnMemberId in request.resource.data.rotationMemberIds
+          && request.resource.data.daysPerTurn is int && request.resource.data.daysPerTurn >= 1 && request.resource.data.daysPerTurn <= 3650
+          && request.resource.data.status == 'pending'
+          && request.resource.data.activeDays is list && request.resource.data.activeDays.size() > 0
+          && request.resource.data.activeDays.hasOnly([0,1,2,3,4,5,6])
+          && request.resource.data.rotationStartDate is number && request.resource.data.lastUpdated is number
+          && request.resource.data.get('timezoneOffsetMinutes', -330) is int
+          && request.resource.data.get('timezoneOffsetMinutes', -330) >= -840 && request.resource.data.get('timezoneOffsetMinutes', -330) <= 840;
+
+        // The assigned member or an admin can advance exactly one position.
+        allow update: if isMember(roomId) && enabled(roomId,'tasks') && sparkWrite(roomId)
+          && (isAdmin(roomId) || resource.data.currentTurnMemberId == roomId + '_' + uid())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentTurnMemberId','rotationStartDate','lastUpdated','previousTurnIndex','status'])
+          && request.resource.data.previousTurnIndex is number && request.resource.data.previousTurnIndex == int(request.resource.data.previousTurnIndex)
+          && request.resource.data.previousTurnIndex >= 0 && request.resource.data.previousTurnIndex < resource.data.rotationMemberIds.size()
+          && resource.data.rotationMemberIds[int(request.resource.data.previousTurnIndex)] == resource.data.currentTurnMemberId
+          && request.resource.data.currentTurnMemberId == resource.data.rotationMemberIds[(int(request.resource.data.previousTurnIndex)+1) % resource.data.rotationMemberIds.size()]
+          && request.resource.data.status == 'pending'
+          && request.resource.data.lastUpdated >= request.time.toMillis()-60000 && request.resource.data.lastUpdated <= request.time.toMillis()+60000
+          && request.resource.data.rotationStartDate >= request.time.toMillis()-60000 && request.resource.data.rotationStartDate <= request.time.toMillis()+60000;
+
+        allow delete: if isAdmin(roomId) && enabled(roomId, 'tasks');
+      }
+
+      // ------------------------------------------------------------ seasons ---
+      match /seasons/{seasonId} {
+        allow read: if isMember(roomId);
+        allow create, update: if isAdmin(roomId)
+          && request.resource.data.keys().hasOnly(['id','roomId','name','startDate','endDate','isActive'])
+          && request.resource.data.get('id', seasonId) == seasonId
+          && request.resource.data.roomId == roomId && isValidText(request.resource.data.name)
+          && request.resource.data.startDate is number && request.resource.data.startDate > 0
+          && (request.resource.data.endDate == null || request.resource.data.endDate is number)
+          && request.resource.data.isActive is bool;
+        allow delete: if isAdmin(roomId) && resource.data.isActive == false && resource.data.id != get(/databases/$(database)/documents/rooms/$(roomId)).data.activeSeasonId;
+      }
+
+      // --------------------------------------------------------- auditLogs ---
+      match /auditLogs/{logId} {
+        allow read: if canReadFinancial(roomId);
+        allow create: if isMember(roomId) && validAudience(request.resource.data, roomId) && request.resource.data.memberId == roomId + '_' + uid()
+          && request.resource.data.keys().hasOnly(['id','roomId','action','memberId','timestamp','details','involvedMemberIds'])
+          && request.resource.data.id == logId && request.resource.data.roomId == roomId
+          && request.resource.data.timestamp is number
+          && request.resource.data.timestamp >= request.time.toMillis() - 300000
+          && request.resource.data.timestamp <= request.time.toMillis() + 300000
+          && request.resource.data.get('details','') is string && request.resource.data.get('details','').size() <= 1000
+          && (request.resource.data.action in ['Add Food Item','Update Member Name','Home Mode','Away Mode','Complete Task Turn']
+            || (isAdmin(roomId) && request.resource.data.action in ['Update Food Item','Delete Food Item','Import Food Catalog','Delete Guest History','Create Task Rotation','Delete Task Rotation','Start New Season','Change Default Season','Delete Season','Update Room Rules','Update Room Settings'])
+            || (isOwner(roomId) && request.resource.data.action in ['Update Privacy Access','Update Role','Activate Member','Deactivate Member']));
+        // Owner may backfill only access metadata; audit content stays immutable.
+        allow update: if isOwner(roomId) && request.resource.data.involvedMemberIds is list
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['involvedMemberIds']);
+        allow delete: if isOwner(roomId);
+      }
+    }
+
+    // ----------------------------------------------------- Collection Group ---
+    // This allows the collectionGroup('members').where('userId', '==', uid) query
+    // used in findAndLoadUserRoom.
+    match /{path=**}/members/{memberId} {
+      allow read: if isSignedIn() && resource.data.userId == uid();
+    }
+  }
+}

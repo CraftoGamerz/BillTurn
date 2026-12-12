@@ -1,0 +1,26 @@
+# BillTurn
+
+BillTurn tracks shared room expenses, individual shares, outstanding dues, payment approvals and rotating tasks. The Android app is built with Expo, React Native, TypeScript and Firebase.
+
+[Download the latest Android release](https://github.com/CraftoGamerz/BillTurn/releases/latest)
+
+## Getting updates
+
+Install v1.0.13 manually if you have an earlier build. From v1.0.13 onward BillTurn checks GitHub at launch or on return, at most once every six hours after a successful check. Choose **Later** to hide that version until you check manually under **Settings → App updates**.
+
+Choose **Update** to download the APK. Android may ask you to allow installs from BillTurn. Return to BillTurn and tap **Install**, then confirm the Android prompt. The installer checks the APK digest, application ID, version and signing certificate. Keep the original signing key for every update.
+
+## Publishing an update
+
+1. Increase the semantic version in app.json, package.json, package-lock.json and android/app/build.gradle. Increase the Android version code in both app.json and Gradle. Update the version assertions in tests/releaseSafety.test.js.
+2. Run the checks below and build a signed APK. Verify the certificate matches the previous public release.
+3. Push the changes to main and create a **draft** GitHub Release. For version 1.0.14, use tag `v1.0.14` and attach `BillTurn-v1.0.14.apk`. Write the user-facing changes in the release body as short bullet points.
+4. Review the APK and notes, then publish as the latest stable release. Drafts, prereleases and ordinary commits do not trigger alerts. The app expects the GitHub asset SHA-256 digest.
+
+## Local development
+
+Use Node, JDK 17 and the Android SDK. Install dependencies with `npm ci` and `npm ci --prefix functions`. Supply your own Firebase Android client files at google-services.json and android/app/google-services.json. Configure your Firebase project and Google OAuth client in src/services/firebase.ts and app.json. Register the signing certificate with your project.
+
+Run `npm run typecheck` and `npm test`. For release builds supply android/keystore.properties with storeFile, storePassword, keyAlias and keyPassword. Keep signing materials outside Git. Run `gradlew.bat :app:assembleRelease` from android on Windows. Never publish a debug-signed build.
+
+See [the project plan](IMPLEMENTATION_PLAN.md) and [backend documentation](BACKEND_STRUCTURE.md) for the data model and rollout constraints.

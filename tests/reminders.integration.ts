@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { REMINDER_INTERVAL } from '../src/services/reminderPolicy';
+const req=createRequire(`${process.cwd()}/package.json`);
+if(!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||''))throw new Error('Local emulator required');
+const app=req('./functions/node_modules/firebase-admin').initializeApp({projectId:'demo-reminders'},'reminders');
+const db=app.firestore();
+const {sendDueReminders}=req('./functions/dueReminders');
+const {financialAction}=req('./functions/lib/functions/server');
+const {sendLedgerNotification}=req('./functions/ledgerNotifications');
+const {migratePrivatePush}=req('./scripts/migrate-private-push.cjs');
+test('private push migration dry-run changes nothing; apply preserves newer tokens and is repeatable',async()=>{
+ const room=db.collection('rooms').doc('migration-room'),old=room.collection('members').doc('migration-room_a'),newer=room.collection('members').doc('migration-room_b');
+ await room.set({ownerIds:['a']});await old.set({pushToken:'legacy-a'});await newer.set({pushToken:'legacy-b'});await room.collection('pushTokens').doc(newer.id).set({token:'newer-b'});
+ await migratePrivatePush(db,false);assert.equal((await old.get()).data().pushToken,'legacy-a');assert.equal((await room.collection('pushTokens').doc(old.id).get()).exists,false);
+ await migratePrivatePush(db,true);assert.equal((await old.get()).data().pushToken,undefined);assert.equal((await room.collection('pushTokens').doc(old.id).get()).data().token,'legacy-a');assert.equal((await room.collection('pushTokens').doc(newer.id).get()).data().token,'newer-b');assert.equal(await migratePrivatePush(db,true),0);
+});
+test('private push registration wins over legacy, duplicate payment/loan events send once and opt-out is respected',async()=>{
+ const room=db.collection('rooms').doc('notification-room'),a='notification-room_a',b='notification-room_b';
+ await room.set({ownerIds:['a'],activeSeasonId:'s'});await room.collection('members').doc(a).set({isActive:true,displayName:'A'});await room.collection('members').doc(b).set({isActive:true,pushToken:'old-token'});await room.collection('pushTokens').doc(b).set({token:'private-token'});
+ await room.collection('payments').doc('p').set({fromMemberId:a,toMemberId:b,status:'pending',amount:10});const sent:any[]=[];const messaging={send:async(p:any)=>{sent.push(p);}};
+ await Promise.all([1,2,3].map(()=>sendLedgerNotification(db,messaging,room.id,'payment','p')));assert.equal(sent.length,1);assert.equal(sent[0].token,'private-token');
+ await room.collection('expenses').doc('loan').set({kind:'loan',payerIds:[a],items:[{consumers:[{memberId:b}]}]});await sendLedgerNotification(db,messaging,room.id,'loan','loan');await sendLedgerNotification(db,messaging,room.id,'loan','loan');assert.equal(sent.length,2);assert.equal(sent[1].android.notification.channelId,'unpaid-reminders-quiet');
+ await room.collection('expenses').doc('muted').set({kind:'loan',payerIds:[a],items:[{consumers:[{memberId:b}]}]});await room.collection('members').doc(b).update({dueRemindersEnabled:false});await sendLedgerNotification(db,messaging,room.id,'loan','muted');assert.equal(sent.length,2);
+});
+test.after(()=>app.delete());
+test('unpaid push sends once per three days, concurrent runs deduplicate, live pauses/opt-out and settlement stop sends',async()=>{
+ const now=Date.now(),room=db.collection('rooms').doc('reminder-room'),a='reminder-room_a',b='reminder-room_b';
+ await room.set({name:'Demo',currency:'₹',ownerIds:['a'],createdAt:1,activeSeasonId:'s'});
+ await room.collection('members').doc(a).set({userId:'a',isActive:true,role:'admin',joinedAt:1});
+ await room.collection('members').doc(b).set({userId:'b',isActive:true,role:'member',joinedAt:1,pushToken:'fakeToken'});
+ await room.collection('expenses').doc('e').set({id:'e',title:'Meal',date:now-REMINDER_INTERVAL-1000,createdAt:1,seasonId:'s',roomId:room.id,total:100,items:[{name:'Meal',basePrice:50,consumers:[{memberId:a,extraAmount:0},{memberId:b,extraAmount:0}]}],payerIds:[a],payerAllocations:[{memberId:a,amount:100}],involvedMemberIds:[a,b]});
+ const delivered:any[]=[];const messaging={send:async(p:any)=>{delivered.push(p);return 'sent';}};
+ await Promise.all([sendDueReminders(db,messaging,now),sendDueReminders(db,messaging,now)]);assert.equal(delivered.length,1);assert.equal(delivered[0].android.notification.notificationCount,undefined);assert.equal(delivered[0].android.notification.channelId,'unpaid-reminders-quiet');
+ await sendDueReminders(db,messaging,now+REMINDER_INTERVAL-1);assert.equal(delivered.length,1);
+ await db.doc('appConfig/controls').set({features:{reminders:false,exports:false}});
+ await sendDueReminders(db,messaging,now+REMINDER_INTERVAL);assert.equal(delivered.length,1);
+ assert.ok((await financialAction(db,'a',{roomId:room.id,action:'exportCsv',payload:{}})).csv);
+ await assert.rejects(financialAction(db,'b',{roomId:room.id,action:'exportCsv',payload:{}}),/Admin has paused/);
+ await db.doc('appConfig/controls').delete();
+ await room.collection('members').doc(b).update({dueRemindersEnabled:false});
+ await sendDueReminders(db,messaging,now+REMINDER_INTERVAL);assert.equal(delivered.length,1);
+ await room.collection('members').doc(b).update({dueRemindersEnabled:true});
+ await sendDueReminders(db,messaging,now+REMINDER_INTERVAL);assert.equal(delivered.length,2);
+ await room.collection('payments').doc('paid').set({id:'paid',fromMemberId:b,toMemberId:a,amount:50,status:'approved',createdAt:now,allocations:[{expenseId:'e',allocatedAmount:50,remainingExpenseDebt:0}]});
+ await sendDueReminders(db,messaging,now+2*REMINDER_INTERVAL);assert.equal(delivered.length,2);
+});

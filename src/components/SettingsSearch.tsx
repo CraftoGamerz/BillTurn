@@ -1,0 +1,24 @@
+import React,{useMemo,useState} from 'react';
+import {View,Text,Keyboard} from 'react-native';
+import {useNavigation} from '@react-navigation/native';
+import {createSearchIndex} from '../services/search';
+import {useBillTurnStore} from '../store/useBillTurnStore';
+import {useAppTheme} from '../theme/useAppTheme';
+import {Input} from './Input';
+import {Button} from './Button';
+const entries=[
+ {title:'Rules, spending limits & overdue days',section:'rules',words:'approval edit window threshold recovery'},
+ {title:'Members, permissions & Home Mode',section:'members',words:'admin role privacy history access enable disable'},
+ {title:'Item catalogue & prices',section:'food',words:'food search json items'},
+ {title:'Room name & currency',section:'room',words:'rename rupees'},
+ {title:'Sessions & room default',section:'seasons',words:'season history active new'},
+ {title:'Audit history',section:'audit',words:'activity changes events'},
+ {title:'Room-wide theme & feature switches',section:'room-wide',words:'winter summer halloween themes reminders exports tasks joining payment expense pause'},
+ {title:'Notifications & device preferences',section:'device',words:'notification permission tour personal settings'},
+];
+export function SettingsSearch() {
+ const member=useBillTurnStore(s=>s.currentMember);const room=useBillTurnStore(s=>s.currentRoom);const {palette}=useAppTheme();const navigation=useNavigation<any>();const [query,setQuery]=useState('');
+ const index=useMemo(()=>createSearchIndex(entries,e=>[e.title,e.words]),[]);const matches=useMemo(()=>query.trim()?index(query):[],[query,index]);
+ if(member?.role!=='admin'&&!room?.ownerIds.includes(member?.userId||''))return null;
+ return <View style={{marginBottom:12}}><Input accessibilityLabel="Search admin settings" placeholder="Find a setting…" value={query} onChangeText={setQuery}/>{matches.map(e=><Button key={e.section} title={e.title} variant="outline" style={{marginBottom:6}} onPress={()=>{Keyboard.dismiss();setQuery('');navigation.navigate(['room-wide','device'].includes(e.section)?'Settings':'Admin',['room-wide','device'].includes(e.section)?{focus:e.section,requestKey:Date.now()}:{section:e.section});}}/>)}{query.trim()&&!matches.length&&<Text style={{color:palette.accent}}>No settings matched. Try “permissions” or “theme”.</Text>}</View>;
+}

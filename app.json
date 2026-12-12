@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "BillTurn",
+    "slug": "billturn",
+    "version": "1.0.13",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": false,
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0D0F15"
+    },
+    "notification": {
+      "icon": "./assets/notification_icon.png",
+      "color": "#6D5DF5"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.billturn.app"
+    },
+    "android": {
+      "versionCode": 14,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon-safe.png",
+        "backgroundColor": "#151F3A"
+      },
+      "package": "com.billturn.app",
+      "googleServicesFile": "./google-services.json"
+    },
+    "web": {
+      "favicon": "./assets/icon.png"
+    },
+    "plugins": [
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth",
+      "@react-native-firebase/messaging",
+      "expo-notifications",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.413071046623-vkke5fhbq5d6spoa6ntaee1ehi2ogkiu"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 34,
+            "targetSdkVersion": 34,
+            "buildToolsVersion": "34.0.0"
+          }
+        }
+      ],
+      "@react-native-community/datetimepicker"
+    ]
+  }
+}
