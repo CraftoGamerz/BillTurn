@@ -12,7 +12,7 @@
 - [x] 50.4d `done` — Repeated lines.
 - [x] 50.4e `done` — TypeScript, 144 unit and 46 emulator tests passed. Android 14 fixture verified collapse, saving CSV, navigation and repeated items. Signed APK passed upgrade, alignment and cold start checks.
 - [x] 50.4f `done` — Overdue recovery and sync timing.
-- [ ] 50.5 `in progress` — Spark rules deployed and verified. Publish and verify GitHub release.
+- [x] 50.5 `done` — Spark rules deployed and verified. Published v1.0.18 at 81dedf1. Verified APK digest, size, tag and upgrade detection from v1.0.17.
 
 ## Phase 49 — Setup and access
 
