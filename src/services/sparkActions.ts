@@ -1,5 +1,5 @@
 import {Expense,Member,Room,Payment} from '../types';
-import {encodeSparkExpense,decodeSparkExpenses,decodeSparkPayments} from './sparkCodec';
+import {assertRepaymentSafeEdit,encodeSparkExpense,decodeSparkExpenses,decodeSparkPayments} from './sparkCodec';
 import {stableSerialize,assertExpenseWindow} from './expensePolicy';
 import {isRoomOwner,isRoomAdmin,canViewAllHistory} from './expensePrivacy';
 import {actionFeature,featureEnabled,restrictionMessage} from './featurePolicy';
@@ -57,8 +57,9 @@ export async function sparkAction(db:any,stamp:()=>any,uid:string,roomId:string,
  };
  if(action==='exportCsv'){
   const snapshot=await read();const [members,seasons,audit]=await Promise.all([ref.collection('members').get({source:'server'}),ref.collection('seasons').get({source:'server'}),query('auditLogs').get({source:'server'})]);
-  const [after,memberAfter]=await Promise.all([ref.get({source:'server'}),actorRef.get({source:'server'})]);
-  if(!memberAfter.exists||!memberAfter.data()?.isActive||after.data()?.isDeleted||canViewAllHistory(data(after) as Room,data(memberAfter) as Member)!==full||(after.data()?.financialRevision||0)!==snapshot.revision)throw new Error('Your room changed during export. Please retry.');
+  const [after,memberAfter,latestControls]=await Promise.all([ref.get({source:'server'}),actorRef.get({source:'server'}),db.collection('appConfig').doc('controls').get({source:'server'})]);
+  if(!featureEnabled('exports',latestControls.data()?.features,after.data()?.roomRules?.features,isRoomOwner(data(after) as Room,data(memberAfter) as Member)))throw new Error(restrictionMessage('exports'));
+  if(!after.exists||after.data()?.currency!==room.currency||!memberAfter.exists||memberAfter.data()?.userId!==uid||!memberAfter.data()?.isActive||after.data()?.isDeleted||canViewAllHistory(data(after) as Room,data(memberAfter) as Member)!==full||(after.data()?.financialRevision||0)!==snapshot.revision)throw new Error('Your room changed during export. Please retry.');
   return {csv:buildHistoryCsv({...snapshot,members:rows(members),seasons:rows(seasons),audit:rows(audit),currency:room.currency,scope:full?'Complete room history':'My authorized history',exportedAt:Date.now()})};
  }
  if(action==='setHomeMode'){
@@ -121,13 +122,14 @@ export async function sparkAction(db:any,stamp:()=>any,uid:string,roomId:string,
   if(action==='deleteLoan' ? previous.createdBy!==uid&&!isRoomOwner(room,actor) : !isRoomAdmin(room,actor)&&previous.createdBy!==uid)denied();
   if(action==='updateExpense'||!isRoomOwner(room,actor))assertExpenseWindow(previous,room.roomRules);
   if(!previous.sparkRowIds)throw new Error('This older financial record is preserved read-only. New expenses support the free-plan editor.');
-  if(snapshot.payments.some(p=>p.status==='approved'&&p.approvedAt!>=previous.createdAt))throw new Error('Expenses recorded before a confirmed payment are locked. Add a new correction entry instead.');
+  if(action!=='updateExpense'&&snapshot.payments.some(p=>p.status==='approved'&&p.approvedAt!>=previous.createdAt))throw new Error('Expenses recorded before a confirmed payment are locked. Add a new correction entry instead.');
   if(action==='deleteExpense'&&!isRoomAdmin(room,actor))denied();
   if(action==='deleteExpense'||action==='deleteLoan')return write(async(tx)=>{previous.sparkRowIds.forEach((id:string)=>tx.delete(ref.collection('expenses').doc(id)));return {id:previous.id};},snapshot.revision);
   if(payload.expectedRevision!==stableSerialize(previous))throw new Error('Expense changed. Reopen it before editing.');
   const members=rows(await ref.collection('members').get({source:'server'})) as Member[];
   const encoded=encodeSparkExpense(payload.expense,room,members,previous.createdBy,previous.id,previous.createdAt);
   if(encoded.length!==previous.sparkRowIds.length)throw new Error('Keep the same number of items when editing. Add new items as a separate expense.');
+  assertRepaymentSafeEdit(snapshot.expenses,snapshot.payments,decodeSparkExpenses(encoded)[0]);
   await ensureRoster(encoded);
   return write(async(tx)=>{
    const originals=await Promise.all(previous.sparkRowIds.map((id:string)=>tx.get(ref.collection('expenses').doc(id))));

@@ -114,7 +114,7 @@ export function deriveOverdue(expenses: Expense[], payments: Payment[], memberId
     if (!outgoing && !incoming) return;
     if (incoming) {
       const credit = p.creditAmount ?? Math.max(0, p.amount - p.allocations.reduce((s, a) => s + a.allocatedAmount, 0));
-      if (credit > 0) source(p.fromMemberId + '/credit_' + p.id, cents(credit), at, p.createdAt);
+      if (credit > 0) source(p.fromMemberId + '/credit_' + p.id, cents(credit), at, at);
     }
     events.push({ at, order: 1, accepted: !p.isAdminAdjustment, run: () => {
       netCents += outgoing ? cents(p.amount) : -cents(p.amount);

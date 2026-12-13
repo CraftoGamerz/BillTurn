@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {encodeSparkExpense,decodeSparkExpenses,decodeSparkPayments} from '../src/services/sparkCodec';
+import {assertRepaymentSafeEdit,encodeSparkExpense,decodeSparkExpenses,decodeSparkPayments} from '../src/services/sparkCodec';
 import {calculateExpenseDebtTransfers,calculateExpenseMemberShares,calculateExpensePaidAmounts} from '../src/services/expenseService';
 import {financialSummary} from '../src/services/financialSummary';
 import {buildHistoryCsv} from '../src/services/csvExport';
@@ -35,4 +35,18 @@ test('later expenses cannot consume old unallocated payments; legacy records kee
  const expenses=decodeSparkExpenses(encode(expense([item('Later',30,['b'],'a')]),'new',10000));const old:any={id:'legacy',status:'approved',amount:1,allocations:[{expenseId:'old',allocatedAmount:1}]};
  const p=decodeSparkPayments([old,{id:'p',sparkCashVersion:1,status:'approved',fromMemberId:'r_b',toMemberId:'r_a',amount:10,createdAt:2000,reviewedAtServer:{toMillis:()=>3000}}],expenses);
  assert.equal(p[0],old);assert.deepEqual(p[1].allocations,[]);assert.equal(p[1].creditAmount,10);
+});
+
+test('partial repayment protects oldest source and reverse offsets without freezing newer expenses',()=>{
+ const line=(id:string,date:number,payer='a')=>decodeSparkExpenses(encode({...expense([item('Rice',100,[payer==='a'?'b':'a'],payer)]),date},id))[0];
+ const entries=[line('later',200),line('old',100)];
+ const settle=(expenses:any[])=>decodeSparkPayments([{id:'p',createdAt:2000,sparkCashVersion:1,status:'approved',fromMemberId:'r_b',toMemberId:'r_a',amount:30}],expenses);
+ const payments=settle(entries);
+ assert.equal(payments[0].allocations[0].expenseId,'old');
+ assert.throws(()=>assertRepaymentSafeEdit(entries,payments,entries[1]),/covers/);
+ assert.doesNotThrow(()=>assertRepaymentSafeEdit(entries,payments,line('later',210)));
+ assert.throws(()=>assertRepaymentSafeEdit(entries,payments,line('later',10)),/redirect/);
+ const reverse=line('reverse',110,'b');
+ const both=[...entries,reverse];
+ assert.throws(()=>assertRepaymentSafeEdit(both,settle(both),reverse),/covers/);
 });

@@ -88,3 +88,22 @@ test('batch dues match individual debts after edits, offsets, credits and replay
    }
  }
 });
+
+test('failed CSV verification discards the new placeholder without writing data',async()=>{
+ let calls=0;
+ await assert.rejects(csvSaveWorkflow(async()=>'',async()=>({granted:true,directoryUri:'file'}),
+   async()=>{throw Error('unexpected write');},async()=>{calls++;}),/No export data/);
+ assert.equal(calls,1);
+});
+test('CSV nets both directions once and preserves equal offsets and duplicate filtering',()=>{
+ const first=make([line('Meal',400,['A','B','C','D'],[{memberId:'A',amount:250},{memberId:'B',amount:150}])]);
+ const second={...make([line('Ride',100,['A'],[{memberId:'C',amount:100}])]),id:'ride'};
+ const expenses=[first,first,second];
+ const csv=buildHistoryCsv({expenses,members,payments:[],seasons:[],audit:[],currency:'INR',scope:'test',exportedAt:7});
+ const rows=csv.split('\r\n');
+ const due=rows.filter(r=>r.startsWith('"net_due"'));
+ const expected=members.flatMap(m=>financialSummary(expenses,[],m.id,members).relationships.filter(r=>r.owed).map(r=>[m.id,r.memberId,r.owed.toFixed(2)]));
+ assert.equal(due.length,expected.length);
+ for(const [from,to,amount] of expected)assert.ok(due.some(r=>r.includes('"'+from+'","'+to+'","'+amount+'"')));
+ assert.equal(rows.filter(r=>r.startsWith('"current_set_off"')).length,1);
+});

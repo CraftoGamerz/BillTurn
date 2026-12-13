@@ -24,9 +24,9 @@ export function RoomWideSettings() {
  const controls = [['Room and member controls','controls'],['Catalogue & prices','food'],['Sessions & room default','seasons']];
  return <Card>
   <Text accessibilityRole="header" style={{color:'#F5F7FF',fontSize:18,fontWeight: '600'}}>Room-wide settings</Text>
-  <Text style={{color:'#B0BDD7',fontSize:12,lineHeight:18,marginVertical:8}}>You control this room as its creator. Action switches restrict members; you keep room management and export access. Reminders apply to everyone. App-wide service pauses are separate.</Text>
+  <Text style={{color:'#B0BDD7',fontSize:12,lineHeight:18,marginVertical:8}}>{owner?'Switches apply to members. Reminders apply to everyone.':'Only the creator can change member access.'}</Text>
   <Text style={{color:palette.accent,fontWeight:'700',marginTop:10}}>Seasonal theme for everyone</Text>
-  <Text style={{color:'#B0BDD7',fontSize:12,marginVertical:8}}>An admin can choose the room theme. Personal snow preferences stay on each device.</Text>
+
   <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:12}}>{seasonNames.map(name=><Button key={name} title={name} icon={rules.seasonTheme===name?<Check size={16} color='#FFF'/>:undefined} accessibilityLabel={rules.seasonTheme===name?name+', selected':name} variant={rules.seasonTheme===name?'primary':'outline'} disabled={(!owner&&member?.role!=='admin')||busy} onPress={async()=>{if(busy)return;setBusy(true);try{await updateRoomRules({seasonTheme:name});}finally{setBusy(false);}}} />)}</View>
   {(Object.keys(FEATURE_LABELS) as Feature[]).map(key=><View key={key} style={{flexDirection:'row',alignItems:'center',gap:12,minHeight:56,borderBottomWidth:1,borderColor:palette.subtleBorder}}>
    <View style={{flex:1,minWidth:0}}><Text style={{color:'#F5F7FF',fontWeight:'600'}}>{FEATURE_LABELS[key]}</Text>{global[key]===false&&<Text style={{color:palette.accent,fontSize:12}}>Paused by app admin</Text>}</View>

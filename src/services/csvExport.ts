@@ -1,6 +1,7 @@
 import { AuditLog, Expense, Member, Payment, Season } from '../types';
 import { calculateExpenseMemberShares, calculateExpensePaidAmounts, settlementEligible } from './expenseService';
-import { financialSummary, uniqueById } from './financialSummary';
+import {buildDebtLookup} from './waterfallService';
+import { uniqueById } from './financialSummary';
 export function csvCell(value: unknown): string {
  let text = value == null ? '' : String(value);
  // Do not let spreadsheet software execute user names/titles/notes as formulas.
@@ -11,8 +12,11 @@ export function buildHistoryCsv({ expenses, payments, members, seasons, audit, c
  const rows: unknown[][] = [['record_type','id','parent_id','date_utc','session_id','member_id','from_member_id','to_member_id','amount','currency','status','detail','member_name','from_member_name','to_member_name','session_name','source_expense_date_utc']];
  const date = (n?: number) => n && Number.isFinite(n) ? new Date(n).toISOString() : '';
  const money = (n: number) => n.toFixed(2);
- const name = (id:string)=>id ? members.find(m=>m.id===id)?.displayName || `Former member (${id})` : '';
- const add = (type: string,id: string,parent='',when='',season='',member='',from='',to='',amount='',status='',detail='') => rows.push([type,id,parent,when,season,member,from,to,amount,currency,status,detail,name(member),name(from),name(to),seasons.find(s=>s.id===season)?.name||'',date(expenses.find(e=>e.id===parent)?.date)]);
+ const memberNames=new Map(members.map(m=>[m.id,m.displayName]));
+ const seasonNames=new Map(seasons.map(s=>[s.id,s.name]));
+ const expenseDates=new Map(expenses.map(e=>[e.id,e.date]));
+ const name = (id:string)=>id ? memberNames.get(id) || `Former member (${id})` : '';
+ const add = (type: string,id: string,parent='',when='',season='',member='',from='',to='',amount='',status='',detail='') => rows.push([type,id,parent,when,season,member,from,to,amount,currency,status,detail,name(member),name(from),name(to),seasonNames.get(season)||'',date(expenseDates.get(parent))]);
  add('metadata','export','',''+date(exportedAt),'','','','','','snapshot',`Scope: ${scope}. Distinct row types describe the same money; never sum across types. Dues are net per pair at export time. Legacy analytics-only utility shares do not create dues.`);
  for (const m of uniqueById(members).sort((a,b)=>a.id.localeCompare(b.id))) add('member',m.id,'',date(m.joinedAt),'',m.id,'','','',m.isActive?'active':'inactive',m.displayName);
  for (const s of uniqueById(seasons).sort((a,b)=>a.id.localeCompare(b.id))) add('session',s.id,'',date(s.startDate),s.id,'','','','',s.isActive?'active':'closed',s.name);
@@ -33,9 +37,15 @@ export function buildHistoryCsv({ expenses, payments, members, seasons, audit, c
   }
  }
  const ids = [...new Set([...members.map(m=>m.id),...expenses.flatMap(e=>[...Object.keys(calculateExpenseMemberShares(e)),...e.payerIds]),...payments.flatMap(p=>[p.fromMemberId,p.toMemberId])])].sort();
- for (const id of ids) for(const r of financialSummary(expenses,payments,id,members).relationships) {
-  if(r.owed) add('net_due',id+'__'+r.memberId,'',date(exportedAt),'','',id,r.memberId,money(r.owed),'outstanding','Across all accessible sessions');
-  if(r.setOff && id<r.memberId) add('current_set_off',id+'__'+r.memberId,'',date(exportedAt),'','',id,r.memberId,money(r.setOff),'non_cash','Already netted in net_due rows; not a payment');
+ const debts=buildDebtLookup(uniqueById(expenses),uniqueById(payments).filter(p=>p.status==='approved'));
+ const cents=(from:string,to:string)=>Math.round(debts(from,to).reduce((sum,d)=>sum+d.pendingAmount,0)*100);
+ for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){
+  const left=ids[i],right=ids[j];
+  const out=cents(left,right),incoming=cents(right,left);
+  const [from,to]=out>incoming?[left,right]:[right,left];
+  if(out!==incoming)add('net_due',from+'__'+to,'',date(exportedAt),'','',from,to,money(Math.abs(out-incoming)/100),'outstanding','Across all accessible sessions');
+  const offset=Math.min(out,incoming);
+  if(offset)add('current_set_off',left+'__'+right,'',date(exportedAt),'','',left,right,money(offset/100),'non_cash','Already netted in net_due rows; not a payment');
  }
  for(const a of uniqueById(audit).sort((a,b)=>a.timestamp-b.timestamp||a.id.localeCompare(b.id))) add('history',a.id,'',date(a.timestamp),'',a.memberId,'','','',a.action,a.details||'');
  return '\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';

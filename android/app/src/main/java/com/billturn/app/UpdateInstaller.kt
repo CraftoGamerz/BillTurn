@@ -15,7 +15,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 class UpdatePackage : ReactPackage {
-  override fun createNativeModules(context: ReactApplicationContext) = listOf<NativeModule>(UpdateInstaller(context))
+  override fun createNativeModules(context: ReactApplicationContext) = listOf<NativeModule>(UpdateInstaller(context), CsvDocument(context))
   override fun createViewManagers(context: ReactApplicationContext) = emptyList<ViewManager<*, *>>()
 }
 

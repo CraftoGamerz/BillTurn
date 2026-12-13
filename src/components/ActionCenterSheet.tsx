@@ -37,12 +37,14 @@ const OpenActionCenter: React.FC<ActionCenterSheetProps> = ({ visible, onClose }
   useEffect(() => {
     if (!visible) return;
     setNow(Date.now());
+    const timer=setInterval(()=>setNow(Date.now()),60000);
+    return ()=>clearInterval(timer);
   }, [visible]);
 
   const pendingApprovals = useMemo(() => payments.filter((payment) => payment.status === 'pending' && payment.toMemberId === member?.id), [payments, member?.id]);
   const pendingSent = useMemo(() => payments.filter((payment) => payment.status === 'pending' && payment.fromMemberId === member?.id), [payments, member?.id]);
   const myTurns = useMemo(() => tasks.filter((task) => task.status === 'pending' && task.currentTurnMemberId === member?.id), [tasks, member?.id]);
-  const overdue = useMemo(() => deriveOverdue(expenses, payments, member?.id || '', rules, now), [expenses, payments, member?.id, rules, now]);
+  const overdue = useMemo(() => deriveOverdue(expenses, payments, member?.id || '', rules, Math.max(now,Date.now())), [expenses, payments, member?.id, rules, now]);
   const attentionCount = ready ? pendingApprovals.length + myTurns.length : 0;
 
   const go = (target: 'Payments' | 'Tasks') => {

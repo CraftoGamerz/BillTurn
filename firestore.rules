@@ -207,7 +207,6 @@ service cloud.firestore {
     function sparkEditable(roomId) {
       let room = get(/databases/$(database)/documents/rooms/$(roomId)).data;
       return resource.data.get('sparkVersion', 0) == 1
-        && resource.data.serverCreatedAt > room.get('sparkLastApprovalAt', timestamp.date(1970,1,1))
         && request.time < resource.data.serverCreatedAt + duration.value(room.get('roomRules', {}).get('expenseEditWindowHours',24), 'h');
     }
     function sparkDeletable(roomId) {

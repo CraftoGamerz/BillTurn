@@ -22,7 +22,7 @@ export function OverdueStatus() {
     const subscription = AppState.addEventListener('change', state => { if (state === 'active') setNow(Date.now()); });
     return () => { clearInterval(timer); subscription.remove(); };
   }, []);
-  const state = useMemo(() => deriveOverdue(expenses, payments, member?.id || '', rules, now), [expenses, payments, member?.id, rules, now]);
+  const state = useMemo(() => deriveOverdue(expenses, payments, member?.id || '', rules, Math.max(now,Date.now())), [expenses, payments, member?.id, rules, now]);
   if (!member || !room || loading || !ready || !state.active) return null;
   return <><View accessibilityRole="alert" style={{ backgroundColor: themeColor("#421B2B"), borderColor: themeColor("#FB7185"), borderWidth: 1, paddingHorizontal: 16, paddingTop: insets.top + 8, paddingBottom: 10 }}>
     <Text style={{ color: themeColor("#FFD9DF"), fontWeight: '600', fontSize: 14 }}>Overdue · {room.currency}{state.overdueAmount.toFixed(2)} older than {state.days} days</Text>

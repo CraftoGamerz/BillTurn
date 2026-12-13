@@ -45,11 +45,14 @@ export const TasksScreen: React.FC = () => {
     setTimeout(() => setRefreshing(false), 600);
   }, []);
 
+  const eligibleIds=useMemo(()=>new Set(members.filter(m=>m.isActive&&!m.homeMode&&!m.removedAt).map(m=>m.id)),[members]);
+  React.useEffect(()=>{
+    setSelectedMemberIds(ids=>ids.every(id=>eligibleIds.has(id))?ids:ids.filter(id=>eligibleIds.has(id)));
+    setStartingMemberId(id=>id&&eligibleIds.has(id)?id:null);
+  },[eligibleIds]);
   const handleCreateTask = async () => {
     if (!newTaskTitle.trim()) return;
-    const rotationIds = selectedMemberIds.length
-      ? selectedMemberIds
-      : members.filter((m) => m.isActive && !m.homeMode).map((m) => m.id);
+    const rotationIds = selectedMemberIds.filter(id=>eligibleIds.has(id));
     if (rotationIds.length === 0) {
       Alert.alert('No active members', 'You need at least one active member to create a task rotation.');
       return;
@@ -234,7 +237,7 @@ export const TasksScreen: React.FC = () => {
                       {isMyTurn ? "IT'S YOUR TURN TODAY!" : "Current Turn:"}
                     </Text>
                     <Text style={styles.turnMemberName}>
-                      {currentTurnMember?.displayName || 'Member'}
+                      {currentTurnMember?.isActive ? currentTurnMember.displayName : 'Inactive · admin rotation needed'}
                     </Text>
                   </View>
                   <View style={styles.daysBadge}>
@@ -246,7 +249,7 @@ export const TasksScreen: React.FC = () => {
 
                 <Text style={styles.rotationTitle}>Rotation Order:</Text>
                 <View style={styles.rotationList}>
-                  {task.rotationMemberIds.map((mId, index) => {
+                  {task.rotationMemberIds.filter(id=>members.some(m=>m.id===id&&m.isActive)).map((mId, index) => {
                     const m = members.find((mem) => mem.id === mId);
                     const isTurnNow = mId === task.currentTurnMemberId;
                     return (

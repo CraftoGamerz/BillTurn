@@ -61,10 +61,21 @@ test('actual database rules reject forged author, cent totals, negative shares, 
  }
 });
 test('sender cannot self-approve; recipient can approve and money cannot be overwritten',async()=>{
+ const later={...input(),title:'Second meal'};
+ const second=await call('alice','createExpense',{requestId:key+'later',expense:later});
  const id=member('bob')+'__payment123456789';await call('bob','createPayment',{requestId:id,toMemberId:member('alice'),amount:50,method:'Cash'});
  await assert.rejects(call('bob','transitionPayment',{id,status:'approved'}));
  await call('alice','transitionPayment',{id,status:'approved'});
  const p=await database('alice').collection('rooms').doc(room).collection('payments').doc(id).get();assert.equal(p.data().status,'approved');
+ const edit=async(id:string,date:number)=>{
+  const row=await database('alice').collection('rooms').doc(room).collection('expenses').doc(id+'__0').get();
+  const current=decodeSparkExpenses([row.data()])[0];
+  return call('alice','updateExpense',{id,expectedRevision:stableSerialize(current),expense:{...later,title:'Edited meal',date}});
+ };
+ await assert.rejects(edit(group('alice',key),later.date),/covers this expense/);
+ await assert.rejects(edit(second.id,1),/redirect/);
+ await edit(second.id,later.date);
+ assert.equal((await database('alice').collection('rooms').doc(room).collection('expenses').doc(second.id+'__0').get()).data().title,'Edited meal');
  await assert.rejects(database('bob').runTransaction(async(tx:any)=>tx.update(database('bob').collection('rooms').doc(room).collection('payments').doc(id),{amount:5000})),(e:any)=>e.status===403);
 });
 test('cross-user read/update/delete and privileged counter reset are denied',async()=>{

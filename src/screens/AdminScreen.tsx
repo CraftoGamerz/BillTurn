@@ -1,3 +1,4 @@
+import {roomRoster} from '../services/roomPolicy';
 import { createSearchIndex } from '../services/search';
 import { formatError } from '../utils/errorHelpers';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -111,6 +112,10 @@ export const AdminScreen: React.FC = () => {
   const route = useRoute<any>();
   const sectionScroll = useRef<ScrollView>(null);
   const [focusedMember,setFocusedMember]=useState<string|null>(null);
+  const roster=useMemo(()=>roomRoster(members),[members]);
+  useEffect(()=>{
+    if(focusedMember && !roster.manageable.some(m=>m.id===focusedMember))setFocusedMember(null);
+  },[focusedMember,roster]);
   const [catalogueQuery,setCatalogueQuery] = useState('');
   const catalogueSearch = useMemo(()=>createSearchIndex(foodCatalog,item=>[item.name,item.category,String(item.defaultPrice??'')]),[foodCatalog]);
   const visibleCatalogue = useMemo(()=>catalogueSearch(catalogueQuery),[catalogueSearch,catalogueQuery]);
@@ -211,7 +216,6 @@ export const AdminScreen: React.FC = () => {
         || expenseDay.getDate() !== createdDay.getDate();
     }).length;
     return {
-      activeMembers: members.filter((member) => member.isActive).length,
       settlementExpenses,
       sessionSpend: settlementExpenses.reduce((sum, expense) => sum + expense.total, 0),
       pendingPayments,
@@ -219,11 +223,10 @@ export const AdminScreen: React.FC = () => {
       approvedPaymentCount,
       guestEntryCount,
       guestProfileCount: guestInsights.length,
-      registeredPushCount: members.filter((member) => member.isActive && Boolean(member.pushToken)).length,
       highValueCount,
       backdatedCount,
     };
-  }, [activeSeasonExpenses, activeSeasonPayments, guestInsights.length, members, roomRules.approvalThreshold]);
+  }, [activeSeasonExpenses, activeSeasonPayments, guestInsights.length, roomRules.approvalThreshold]);
   const memberStats = useMemo(() => {
     const map: Record<string, { spent: number; consumed: number; net: number }> = {};
     members.forEach((m) => { map[m.id] = { ...calculateMemberNet(activeSeasonExpenses, m.id, activeSeasonPayments), net: calculateMemberNet(expenses, m.id, payments).net }; });
@@ -487,11 +490,10 @@ export const AdminScreen: React.FC = () => {
 
               <Card>
                 <Text style={styles.cardTitle}>Room health</Text>
-                <View style={styles.healthRow}><Text style={styles.healthLabel}>Active members</Text><Text style={styles.healthValue}>{overviewStats.activeMembers} / {members.length}</Text></View>
+                <View style={styles.healthRow}><Text style={styles.healthLabel}>Active members</Text><Text style={styles.healthValue}>{roster.active.length}</Text></View>
                 <View style={styles.healthRow}><Text style={styles.healthLabel}>Backdated entries</Text><Text style={styles.healthValue}>{overviewStats.backdatedCount}</Text></View>
                 <View style={styles.healthRow}><Text style={styles.healthLabel}>At/above review threshold</Text><Text style={styles.healthValue}>{overviewStats.highValueCount}</Text></View>
                 <View style={styles.healthRow}><Text style={styles.healthLabel}>Approved payments</Text><Text style={styles.healthValue}>{overviewStats.approvedPaymentCount} / {activeSeasonPayments.length}</Text></View>
-                <View style={styles.healthRow}><Text style={styles.healthLabel}>Push-ready active members</Text><Text style={styles.healthValue}>{overviewStats.registeredPushCount} / {overviewStats.activeMembers}</Text></View>
               </Card>
 
               <Card style={styles.notificationPolicyCard}>
@@ -696,7 +698,7 @@ export const AdminScreen: React.FC = () => {
           </Card>
           <Card>
             <Text style={styles.sectionHeader}>Member controls</Text>
-            {members.filter(mem=>!mem.removedAt).map(mem=><AnimatedPressable key={mem.id} accessibilityRole="button" onPress={()=>{setFocusedMember(mem.id);setActiveSection('members');}} style={{minHeight:48,flexDirection:'row',alignItems:'center',gap:10}}>
+            {roster.manageable.map(mem=><AnimatedPressable key={mem.id} accessibilityRole="button" onPress={()=>{setFocusedMember(mem.id);setActiveSection('members');}} style={{minHeight:48,flexDirection:'row',alignItems:'center',gap:10}}>
               <Users size={16} color={themeColor("#A89AFF")} /><Text style={[styles.memberNameText,{flex:1}]}>{mem.displayName}</Text><ChevronRight size={18} color={themeColor("#B0BDD7")} />
             </AnimatedPressable>)}
           </Card>
@@ -706,7 +708,7 @@ export const AdminScreen: React.FC = () => {
           <View>
             <Text style={styles.sectionHeader}>Room Members & Role Access Control</Text>
             {!!focusedMember && <Button title="Show all members" variant="outline" onPress={()=>setFocusedMember(null)} />}
-            {members.filter(mem=>!mem.removedAt&&(!focusedMember||mem.id===focusedMember)).map((mem) => {
+            {roster.manageable.filter(mem=>!focusedMember||mem.id===focusedMember).map((mem) => {
               const stats = memberStats[mem.id];
               const isSelf = mem.id === currentMember?.id;
               const isRenaming = renameTarget === mem.id;
@@ -914,7 +916,7 @@ export const AdminScreen: React.FC = () => {
               <View style={styles.roomInfoBox}>
                 <Text style={styles.roomInfoLabel}>Room ID (share to invite)</Text>
                 <Text style={styles.roomInfoValue}>{currentRoom?.id}</Text>
-                <Text style={styles.roomInfoSub}>Created {currentRoom?.createdAt ? new Date(currentRoom.createdAt).toLocaleDateString() : '—'} • {members.length} members</Text>
+                <Text style={styles.roomInfoSub}>Created {currentRoom?.createdAt ? new Date(currentRoom.createdAt).toLocaleDateString() : '—'} • {roster.active.length} active {roster.active.length===1?'member':'members'}</Text>
               </View>
             </Card>
           </View>

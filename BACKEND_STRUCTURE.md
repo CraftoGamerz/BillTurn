@@ -1,5 +1,15 @@
 # BillTurn Backend Structure
 
+## Phase 50 — Repayments, repeated items, Settings and history
+
+Do not age surplus debt for the time spent awaiting approval. Preserve original expense dates and FIFO order.
+
+For edits only replace room-wide approval cutoff with FIFO allocation checks in the app, including reciprocal offsets and replay against proposed changes. Firestore continues enforcing roles, windows, validated cents and atomic revision writes. Payments remain authoritative. On Spark the allocation guard is client-side. A modified client with edit access could bypass the guard. Deletions retain the original server approval cutoff. No schema changes.
+
+Keep creator recovery and permitted full or scoped exports. Verify identity and room after selection and before writing. Reuse one debt index for all exported pairs. CSV needs no rule or schema changes.
+
+Keep all member records for financial lookup. Filter current UI and pending task selections without rewriting shared history.
+
 ## Phase 49 — Setup and access
 
 Reserve removedAt (server timestamp) on inactive membership tombstones. Allow only owner removal of another non-owner or self removal if not an active owner. Clear profile, privileges and push tokens. Block reactivation and document deletion for tombstones. Retain original ledger identifiers. Reauthenticate before self-deletion, check owned rooms on server, clean up own memberships then delete Firebase user. No Google account deletion. Check GitHub latest stable APK metadata daily with network, once per newer release, honoring check and notification preferences.

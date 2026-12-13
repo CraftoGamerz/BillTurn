@@ -1,0 +1,5 @@
+- Add the same grocery more than once with minus and plus in search. Set different prices and people for each copy.
+- Repayments cover the oldest eligible dues first. Edit unrelated expenses within the room window without redirecting accepted payments.
+- Overdue warnings refresh after approval. Time spent waiting for approval no longer ages a new surplus.
+- Find CSV under Settings → Export history. Choose where to save it in Android.
+- Room settings count active members. History details collapse more smoothly.

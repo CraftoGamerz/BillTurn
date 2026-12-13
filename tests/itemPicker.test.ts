@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyPickerFoods, pickerPrice, uniqueSmartPicks } from '../src/services/itemPicker';
+import { removeLatest, applyPickerFoods, pickerPrice, uniqueSmartPicks } from '../src/services/itemPicker';
 import { allocationsForItemTotal } from '../src/services/itemPayerSelection';
 
 test('price changes keep payer identities and recalculate only automatic funding',()=>{
@@ -39,4 +39,19 @@ test('Smart Picks omit first five catalogue results and refill with remaining co
  const foods=Array.from({length:12},(_,i)=>({id:String(i)}));
  assert.deepEqual(uniqueSmartPicks(foods.map(food=>({food})),foods).map(p=>p.food.id),['5','6','7','8','9']);
  assert.deepEqual(uniqueSmartPicks([{food:foods[0]}],foods),[]);
+});
+
+test('repeated selections keep independent prices, quantities, and other people',()=>{
+ const picks=[bread,{...bread,price:33}];
+ const updated=applyPickerFoods(people,['a'],[bread],picks);
+ assert.deepEqual(updated[0].additionalFoods,[bread,{...bread,price:33,quantity:1}]);
+ assert.equal(updated[1],people[1]);
+ assert.deepEqual(applyPickerFoods(updated,['a'],picks,picks),updated);
+ assert.deepEqual(applyPickerFoods(updated,['a'],picks,[bread])[0].additionalFoods,[bread]);
+});
+test('minus removes newest matching line only and detaches its children',()=>{
+ const items=[{foodId:'rice',lineId:'a'},{foodId:'rice',lineId:'b'},{foodId:'tea',lineId:'c',parentLineId:'b'}];
+ assert.deepEqual(removeLatest(items,'rice'),[items[0],{foodId:'tea',lineId:'c'}]);
+ assert.equal(items[2].parentLineId,'b');
+ assert.equal(removeLatest(items,'other'),items);
 });

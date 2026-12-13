@@ -1,5 +1,15 @@
 # BillTurn Frontend Guidelines
 
+## Phase 50 — Repayments, repeated items, Settings and history
+
+Keep the existing red border and recovery thresholds. Suppress it during unverified sync.
+
+Use compact, accessible Settings groups and labeled count controls. Remove the newest matching selection first.
+
+Keep one measured layout during disclosure and reverse smoothly on quick taps. Show export scope and save feedback. Avoid clipping animated history rows.
+
+Count active members only, exclude guests and removed profiles, clear obsolete member focus.
+
 ## Phase 49 — Setup and access
 
 Hide tabs and floating add controls during text input. Preserve open forms. Keep Profile free of floating controls and place Settings beside the direct add shortcut. Show delayed, nonblocking refresh feedback. Use aligned amount columns, compact expandable rows, session labels and short suggested item chips. Separate public download links from private invites. Confirm irreversible actions.

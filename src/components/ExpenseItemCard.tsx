@@ -39,7 +39,7 @@ const ItemBlock: React.FC<{ expense: Expense; item: any; itemIndex: number; cate
 
   return (
     <View style={styles.itemBox}>
-      <AnimatedPressable style={styles.itemTitleRow} onPress={toggle} scaleTo={0.98}>
+      <AnimatedPressable style={styles.itemTitleRow} onPress={toggle} scaleTo={1}>
         <CategoryIcon category={category} size={14} color={category?.toLowerCase().includes('utility') || category?.toLowerCase().includes('electric') ? themeColor("#E8C57D") : themeColor("#A89AFF")} />
         <Text style={styles.itemName}>{item.parentLineId ? '↳ ' : ''}{item.name}</Text>
         <Text style={styles.itemBase}>{currency}{calculateItemTotal(item).toFixed(2)}</Text>
@@ -98,7 +98,7 @@ export const ExpenseItemCard: React.FC<ExpenseItemCardProps> = ({ expense, membe
       <View style={styles.headerRow}>
         <View style={styles.titleContainer}>
           <ReceiptText size={18} color={themeColor("#A89AFF")} />
-          <Text style={[styles.title, { flex: 1 }]} numberOfLines={expanded ? undefined : 1}>{expense.title}</Text>
+          <Text style={[styles.title, { flex: 1 }]} numberOfLines={1}>{expense.title}</Text>
         </View>
         <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.total,{maxWidth:"46%",fontVariant:["tabular-nums"]}]}>{currency}{expense.total.toFixed(2)}</Text>
       </View>
@@ -110,17 +110,19 @@ export const ExpenseItemCard: React.FC<ExpenseItemCardProps> = ({ expense, membe
         </View>
         <View style={styles.metaItem}>
           <User size={12} color={themeColor("#B0BDD7")} />
-          <Text style={[styles.metaText, { flexShrink: 1 }]} numberOfLines={expanded ? undefined : 1}>Paid by: {payerNames}</Text>
+          <Text style={[styles.metaText, { flexShrink: 1 }]} numberOfLines={1}>Paid by: {payerNames}</Text>
         </View>
         <Badge label={expense.isUtility ? 'electricity' : expense.splitMethod} color={expense.isUtility ? themeColor("#E8C57D") : themeColor("#C4BCFF")} />
         {badgeLabel && <Badge label={badgeLabel} color={themeColor("#E8C57D")} />}
       </View>
 
-      <AnimatedPressable onPress={() => setExpanded(value => !value)} accessibilityRole="button" accessibilityState={{ expanded }} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <AnimatedPressable scaleTo={1} onPress={() => setExpanded(value => !value)} accessibilityRole="button" accessibilityState={{ expanded }} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text numberOfLines={1} style={{ flex: 1, color: themeColor("#B0BDD7"), fontSize: 12 }}>{expense.items.map(item => item.name).join(' · ')}</Text>
         <Text style={{ color: themeColor("#C4BCFF"), fontSize: 12 }}>{expanded ? 'Less' : 'Details'}</Text><ChevronDown size={15} color={themeColor("#C4BCFF")} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
       </AnimatedPressable>
       <RollDetails open={expanded}>{()=><>
+      {expense.title.length>14&&<Text style={styles.breakdownHeader}>{expense.title}</Text>}
+      {payerNames.length>8&&<Text style={styles.metaText}>Paid by: {payerNames}</Text>}
       {!!expense.note && <Text style={{ color: themeColor("#DBE3F7"), fontSize: 13, lineHeight: 20, marginVertical: 8 }}>{expense.note}</Text>}
       <View style={styles.divider} />
 

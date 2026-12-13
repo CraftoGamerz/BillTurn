@@ -78,8 +78,8 @@ test('compact expense controls and direction-locked admin swipe remain available
 
 test('adaptive icon uses a padded alpha foreground and bumped release version', () => {
   const appConfig = JSON.parse(read('app.json'));
-  assert.equal(appConfig.expo.version, '1.0.17');
-  assert.equal(appConfig.expo.android.versionCode, 18);
+  assert.equal(appConfig.expo.version, '1.0.18');
+  assert.equal(appConfig.expo.android.versionCode, 19);
   assert.equal(appConfig.expo.android.adaptiveIcon.foregroundImage, './assets/adaptive-icon-safe.png');
   const icon = fs.readFileSync(path.join(root, 'assets/adaptive-icon-safe.png'));
   assert.equal(icon.subarray(1, 4).toString('ascii'), 'PNG');

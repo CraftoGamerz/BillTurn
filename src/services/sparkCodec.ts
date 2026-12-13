@@ -84,3 +84,16 @@ export function decodeSparkPayments(records:any[],expenses:Expense[]):Payment[]{
  }
  return result;
 }
+
+/** Replaying must preserve both the cash and reverse side of each accepted settlement. */
+export function assertRepaymentSafeEdit(expenses:Expense[],payments:Payment[],replacement:Expense){
+ const approved=payments.filter(p=>p.status==='approved');
+ if(!approved.length)return;
+ if(approved.some(p=>[...p.allocations,...(p.offsetAllocations||[])].some(a=>a.expenseId===replacement.id&&a.allocatedAmount>0)))
+  throw new Error('A confirmed payment covers this expense. Add a correction instead.');
+ const proposed=expenses.map(e=>e.id===replacement.id?replacement:e);
+ const replay=new Map(decodeSparkPayments(approved,proposed).map(p=>[p.id,p]));
+ const signature=(p:Payment)=>stableSerialize([p.allocations,p.offsetAllocations||[],p.creditAmount||0]);
+ if(approved.some(p=>signature(p)!==signature(replay.get(p.id)!)))
+  throw new Error('This change would redirect a confirmed payment. Keep the original repayment order.');
+}

@@ -129,3 +129,23 @@ test('large-history overdue derivation conserves net without quadratic expense r
   assert.equal(state.net, -1000000);
   assert.ok(performance.now() - began < 3000);
 });
+
+test('dismissed transfers do not reopen cleared overdue dues when fresh expenses are still unpaid',()=>{
+  const now=start+23*day;
+  const older=expense('old');
+  const fresh={...expense('new','new'),date:now-day,createdAt:now-day};
+  const entries=[fresh,older];
+  const accepted=paid('received',100,entries,[],now);
+  const dismissed:Payment[]=(['rejected','cancelled'] as const).map(status=>({...accepted,id:status,status}));
+  assert.equal(deriveOverdue(entries,dismissed,'b',{},now).active,true);
+  const state=deriveOverdue(entries,[...dismissed,accepted],'b',{},now);
+  assert.equal(state.net,-100);
+  assert.equal(state.active,false);
+  assert.equal(state.overdueAmount,0);
+});
+test('a surplus only becomes overdue after acceptance, never while awaiting review',()=>{
+  const at=start+25*day;
+  const credit={...paid('credit',50,[],[],at),createdAt:start};
+  assert.equal(deriveOverdue([],[credit],'a',{},at).active,false);
+  assert.equal(deriveOverdue([],[credit],'a',{},at+22*day).active,true);
+});

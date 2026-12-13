@@ -1,3 +1,4 @@
+import {sparkAction} from '../src/services/sparkActions';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readCreatorCsv,setCreatorHomeMode} from '../src/services/creatorControls';
 import {featureEnabled} from '../src/services/featurePolicy';
@@ -25,4 +26,29 @@ test('owner can recover CSV and bypass room restrictions; member/delegated admin
  assert.equal(featureEnabled('exports',{exports:false},{exports:false},true),true);assert.equal(featureEnabled('exports',{exports:false},{exports:false},false),false);
  assert.equal(featureEnabled('payments',{}, {payments:false},true),true);assert.equal(featureEnabled('payments',{}, {payments:false},false),false);assert.equal(featureEnabled('payments',{payments:false},{payments:true},true),false);
  assert.equal(featureEnabled('reminders',{}, {reminders:false},true),false);
+});
+
+test('admin CSV follows history visibility and rejects access revoked during export', async()=>{
+ const f=fixture();
+ const actor=f.members.r_b;
+ let pause=false,reads=0;
+ const room={...f.ref,collection:(name:string)=>{
+   const collection=f.ref.collection(name);
+   const get=async()=>collection.limit(10001).get();
+   return {...collection,get,where:(key:string,op:string,id:string)=>{
+     assert.deepEqual([key,op,id],['involvedMemberIds','array-contains','r_b']);
+     return {get:async()=>({docs:[]})};
+   }};
+ }};
+ const db={collection:(name:string)=>({doc:()=>name==='rooms'?room:{get:async()=>({data:()=>({features:{exports:!(pause&&reads++>0)}})})}})};
+ const run=()=>sparkAction(db,()=>null,'b','r','exportCsv',{});
+ const scoped=await run();
+ assert.match(scoped.csv,/My authorized history/);
+ assert.doesNotMatch(scoped.csv,/"expense","e"/);
+ actor.canViewAllExpenses=true;
+ const full=await run();
+ assert.match(full.csv,/Complete room history/);
+ assert.match(full.csv,/"expense","e"/);
+ pause=true;
+ await assert.rejects(run(),/paused/);
 });

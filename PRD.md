@@ -1,5 +1,15 @@
 # BillTurn Product Requirements
 
+## Phase 50 — Repayments, repeated items, Settings and history
+
+Overdue warnings reflect approved repayments immediately. Dismissed requests have no effect.
+
+Keep export in Settings only. Allow unrelated edits after repayment. Support repeated catalogue lines with independent prices and recipients. Count active room members only.
+
+Remove collapse flicker for expenses and nested items. Make admin CSV saving reliable without widening access.
+
+Refresh live counts after removal. Preserve historical references.
+
 ## Phase 49 — Setup and access
 
 Notify Android users once per newer verified stable release while away. Add creator-only permanent room removal, self account deletion, setup, sharing, clearer profile metrics, keyboard-aware navigation and responsive resume. Preserve ledger history and opt-outs.

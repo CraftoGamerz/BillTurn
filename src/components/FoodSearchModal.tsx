@@ -1,4 +1,5 @@
-import { pickerKey, pickerPrice } from '../services/itemPicker';
+import {LineStepper} from './LineStepper';
+import { MAX_LINES, pickerKey, pickerPrice } from '../services/itemPicker';
 import { sanitizeMoneyInput } from '../services/moneyInput';
 import { PanelBackdrop, usePanelBackdrop, SmartBottomPanel, PanelScrollView } from './SmartBottomPanel';
 import { useAppTheme } from '../theme/useAppTheme';
@@ -7,8 +8,7 @@ import { createSearchIndex } from '../services/search';
 import { View, Text, StyleSheet, Modal, ScrollView, TextInput, KeyboardAvoidingView, Pressable, Keyboard, Platform, Alert } from 'react-native';
 import { FoodCatalogItem } from '../types';
 import { AnimatedPressable } from './AnimatedPressable';
-import { Plus, X, Search, Check, Tag } from 'lucide-react-native';
-import { CategoryIcon } from './CategoryIcon';
+import { Plus, X, Search, Check } from 'lucide-react-native';
 
 export interface FoodPick {
   foodId: string | null;
@@ -45,13 +45,13 @@ export const FoodSearchModal: React.FC<FoodSearchModalProps> = ({
   const panelProgress = usePanelBackdrop();
 
   const [selected, setSelected] = useState<FoodPick[]>([]);
-  const [prices, setPrices] = useState<Record<string, string>>({});
+  const [prices, setPrices] = useState<string[]>([]);
   useEffect(() => {
-    if (visible) { setSelected(initialPicks); setPrices(Object.fromEntries(initialPicks.map(p => [pickerKey(p), String(p.price)]))); setQuery(''); setCustomName(''); setCustomPrice(''); }
+    if (visible) { setSelected(initialPicks); setPrices(initialPicks.map(p=>String(p.price))); setQuery(''); setCustomName(''); setCustomPrice(''); }
   }, [visible]);
   const staged = mode === 'person' && !!onConfirm;
   const confirm = (all: boolean) => {
-    const picks = selected.map(p => ({ ...p, price: pickerPrice(prices[pickerKey(p)] ?? String(p.price)) }));
+    const picks = selected.map((p,i) => ({ ...p, price: pickerPrice(prices[i] ?? String(p.price)) }));
     if (picks.some(p => p.price === null)) { Alert.alert('Enter item price', 'Enter a price for every selected variable item before continuing.'); return; }
     Keyboard.dismiss(); onConfirm?.(picks as FoodPick[], all);
   };
@@ -67,10 +67,17 @@ export const FoodSearchModal: React.FC<FoodSearchModalProps> = ({
 
   const isAdded = (id: string) => staged ? selected.some(p => p.foodId === id) : mode !== 'override' && addedIds.includes(id);
 
+  const removeLast=(pick:FoodPick)=>{
+    const index=selected.map(pickerKey).lastIndexOf(pickerKey(pick));
+    if(index<0)return;
+    setSelected(prev=>prev.filter((_,i)=>i!==index));
+    setPrices(prev=>prev.filter((_,i)=>i!==index));
+  };
   const submitPick = (pick: FoodPick) => {
     if (staged) {
-      const key = pickerKey(pick);
-      setSelected(prev => prev.some(p => pickerKey(p) === key) ? prev.filter(p => pickerKey(p) !== key) : [...prev, pick]);
+      if(selected.length>=MAX_LINES)return;
+      setSelected(prev=>[...prev,pick]);
+      setPrices(prev=>[...prev,pick.foodId&&!pick.price?'':String(pick.price)]);
       return;
     }
     onPick(pick);
@@ -81,7 +88,6 @@ export const FoodSearchModal: React.FC<FoodSearchModalProps> = ({
     if (!customName.trim()) return;
     const price = Number(customPrice.replace(',', '.'));
     if (customName.trim().length > 120 || /[\r\n]/.test(customName) || !customPrice.trim() || !Number.isFinite(price) || price < 0 || price > 10000000) { Alert.alert('Review item', 'Use a single-line name up to 120 characters and a price between 0 and 10,000,000.'); return; }
-    if (staged) setPrices(prev => ({ ...prev, ['name:' + customName.trim()]: String(Math.round(price * 100) / 100) }));
     submitPick({
       foodId: null,
       name: customName.trim(),
@@ -131,44 +137,37 @@ export const FoodSearchModal: React.FC<FoodSearchModalProps> = ({
             ) : (
               filtered.slice(0,limit).map((food) => {
                 const added = isAdded(food.id);
+                const pick={foodId:food.id,name:food.name,price:food.defaultPrice??0};
+                const indices=selected.flatMap((p,i)=>p.foodId===food.id?[i]:[]);
                 return (
                   <View key={food.id}>
+                  <View style={{flexDirection:'row',alignItems:'center'}}>
                   <AnimatedPressable
                     key={food.id}
-                    style={[styles.foodRow, added && styles.foodRowAdded]}
-                    accessibilityRole="checkbox" accessibilityState={{ checked: added }} accessibilityLabel={food.name}
+                    style={[styles.foodRow,{flex:1},added&&styles.foodRowAdded]}
+                    accessibilityRole="button" accessibilityLabel={food.name}
                     onPress={() => {
-                      if (staged && !food.defaultPrice && !added && prices['id:' + food.id] === undefined) setPrices(prev => ({ ...prev, ['id:' + food.id]: '' }));
                       submitPick({
                         foodId: food.id,
                         name: food.name,
                         price: food.defaultPrice ?? 0,
                       });
                     }}
-                    disabled={!staged && added}
+                    disabled={staged?selected.length>=MAX_LINES:added}
                     scaleTo={0.97}
                   >
-                    <View style={styles.foodIcon}>
-                      <CategoryIcon category={food.category} size={16} color={added ? themeColor("#74D6A3") : themeColor("#A89AFF")} />
+                    <View style={{flex:1}}>
+                      <Text style={styles.foodName} numberOfLines={2}>{food.name}</Text>
+                      <Text style={styles.categoryText} numberOfLines={1}>{food.category} · {food.defaultPrice ? `${currency}${food.defaultPrice}` : 'Variable'}</Text>
                     </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.foodName}>{food.name}</Text>
-                      <View style={styles.foodMetaRow}>
-                        <View style={styles.categoryChip}>
-                          <Tag size={10} color={themeColor("#B0BDD7")} />
-                          <Text style={styles.categoryText}>{food.category}</Text>
-                        </View>
-                      </View>
-                    </View>
-                    <Text style={styles.foodPrice}>
-                      {food.defaultPrice ? `${currency}${food.defaultPrice}` : 'Variable'}
-                    </Text>
-                    {added && <Check size={18} color={themeColor("#74D6A3")} />}
+                    {!staged && added && <Check size={18} color={themeColor("#74D6A3")} />}
                   </AnimatedPressable>
-                  {staged && added && !food.defaultPrice && <View style={{ marginBottom: 12 }}>
-                    <Text style={styles.sectionHeader}>Price per person · {food.name} ({currency})</Text>
-                    <TextInput accessibilityLabel={`Price for ${food.name}`} style={styles.customInput} keyboardType="decimal-pad" placeholder="Enter price" placeholderTextColor={themeColor('#9BAAC8')} value={prices['id:' + food.id] ?? ''} onChangeText={value => setPrices(prev => ({ ...prev, ['id:' + food.id]: sanitizeMoneyInput(value) }))} />
-                  </View>}
+                  {staged&&<LineStepper name={food.name} count={indices.length} full={selected.length>=MAX_LINES} onAdd={()=>submitPick(pick)} onRemove={()=>removeLast(pick)}/>}
+                  </View>
+                  {staged&&!food.defaultPrice&&indices.map((index,n)=><View key={index} style={{marginBottom:12}}>
+                    <Text style={styles.sectionHeader}>{food.name} · {n+1} ({currency})</Text>
+                    <TextInput accessibilityLabel={`Price for ${food.name} ${n+1}`} style={styles.customInput} keyboardType="decimal-pad" placeholder="Enter price" placeholderTextColor={themeColor('#9BAAC8')} value={prices[index]??''} onChangeText={value=>setPrices(prev=>prev.map((v,i)=>i===index?sanitizeMoneyInput(value):v))}/>
+                  </View>)}
                   </View>
                 );
               })
@@ -177,7 +176,7 @@ export const FoodSearchModal: React.FC<FoodSearchModalProps> = ({
             {filtered.length>limit && <AnimatedPressable accessibilityRole="button" onPress={()=>setLimit(n=>n+16)} style={{minHeight:46,justifyContent:'center'}}>
               <Text style={styles.foodName}>Show more items</Text>
             </AnimatedPressable>}
-            {staged && selected.filter(p => !p.foodId).map(p => <AnimatedPressable key={pickerKey(p)} style={styles.foodRow} onPress={() => submitPick(p)} accessibilityLabel={`Remove ${p.name}`}><Text style={[styles.foodName, { flex: 1 }]}>{p.name} · {currency}{p.price}</Text><Check size={18} color={themeColor('#74D6A3')} /></AnimatedPressable>)}
+            {staged && selected.map((p,i)=>!p.foodId&&<AnimatedPressable key={i} style={styles.foodRow} onPress={()=>{setSelected(prev=>prev.filter((_,j)=>j!==i));setPrices(prev=>prev.filter((_,j)=>j!==i));}} accessibilityLabel={`Remove ${p.name}`}><Text style={[styles.foodName, { flex: 1 }]}>{p.name} · {currency}{p.price}</Text><Check size={18} color={themeColor('#74D6A3')} /></AnimatedPressable>)}
             <Text style={styles.sectionHeader}>Or Add Custom Item</Text>
             <View style={styles.customRow}>
               <TextInput
@@ -298,7 +297,7 @@ const baseStyles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.06)',
   },
   foodRowAdded: {
-    opacity: 0.55,
+
     borderColor: 'rgba(116, 214, 163, 0.5)',
   },
   foodIcon: {
@@ -329,7 +328,7 @@ const baseStyles = StyleSheet.create({
   },
   categoryText: {
     color: '#B0BDD7',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
   },
   foodPrice: {

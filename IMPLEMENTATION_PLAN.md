@@ -1,5 +1,19 @@
 # BillTurn Implementation Plan
 
+## Phase 50 — Repayments, repeated items, Settings and history
+
+50.1 Inspect existing history and export paths.
+50.2 Stabilize disclosure layout.
+50.3 Add admin CSV saving and coverage.
+50.4 Verify history and CSV on Android.
+50.4a Align roster counts and test removal.
+50.4b Check repayment-aware edits and rules against the emulator.
+50.4c Simplify Settings and consolidate export.
+50.4d Implement repeated lines and test removal.
+50.4e Verify the integrated Android build, including 50.4f.
+50.4f Check overdue recovery, dismissed requests and delayed approvals.
+50.5 Deploy Spark rules, publish signed update and verify release.
+
 ## Phase 49 — Setup and access
 
 49.1 Inspect auth, updates, sync and layout. 49.2 Implement and test access rules and account flows. 49.3 Add background release reminders and preferences. 49.4 Upgrade sharing, setup, navigation, resume and profile. 49.5 Verify tests, signed build and rule compatibility. 49.6 Publish verified patch and check feed.

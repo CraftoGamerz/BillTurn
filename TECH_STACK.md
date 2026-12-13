@@ -1,5 +1,15 @@
 # BillTurn Technical Stack
 
+## Phase 50 — Repayments, repeated items, Settings and history
+
+Use existing settlement event replay and device clock.
+
+Use existing Spark transaction, Firestore rules and picker state. Keep Firebase Spark without paid services. Verify against emulator before rollout.
+
+BillTurn 1.0.18 code 19. Existing Reanimated and Android system document picker via the React Native bridge. No new packages.
+
+Derive roster from the existing member snapshot, with no extra reads.
+
 ## Phase 49 — Setup and access
 
 BillTurn 1.0.17 code 18. Android JobScheduler on API 24+, existing Google reauthentication, Firebase Auth and Firestore. Use existing icons, animations, sharing and keyboard events.

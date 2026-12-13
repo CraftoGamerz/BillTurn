@@ -189,6 +189,7 @@ export const ExpensesScreen: React.FC = () => {
 
       <FlatList
         ref={listRef}
+        removeClippedSubviews={false}
         ListHeaderComponent={<>
       {showAdvancedFilters && <>
       <FilterChips options={[{ key: 'all', label: fullHistory ? 'Everyone' : 'My visible entries' }, ...(fullHistory ? [{ key: 'me', label: 'Involves me' }] : []), { key: 'author', label: 'Added by me' }]} value={personFilter} onChange={setPersonFilter} style={styles.chipScroll} />

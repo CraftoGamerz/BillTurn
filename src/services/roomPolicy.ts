@@ -11,3 +11,10 @@ export function roomCode(input: string, linkOnly = false): string | null {
 export function activeRoomIds(rows: {roomId:string;userId:string;isActive:boolean}[], uid:string) {
   return [...new Set(rows.filter(row=>row.userId===uid && row.isActive===true && typeof row.roomId==='string' && roomCode(row.roomId)===row.roomId).map(row=>row.roomId))];
 }
+
+// Keep former profiles in the ledger, never in the current room roster.
+export function roomRoster<T extends {isActive:boolean;removedAt?:unknown}>(members:readonly T[]) {
+  const manageable=members.filter(m=>!m.removedAt);
+  const active=manageable.filter(m=>m.isActive);
+  return {active,manageable};
+}

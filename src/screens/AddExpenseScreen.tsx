@@ -1,4 +1,5 @@
-import { applyPickerFoods, uniqueSmartPicks } from '../services/itemPicker';
+import {LineStepper} from '../components/LineStepper';
+import { MAX_LINES, removeLatest, applyPickerFoods, uniqueSmartPicks } from '../services/itemPicker';
 import { useSearchFocus } from '../components/useSearchFocus';
 import { formatError } from '../utils/errorHelpers';
 import { PanelBackdrop, usePanelBackdrop, SmartBottomPanel, PanelKeyboardScrollView, PanelScrollView } from '../components/SmartBottomPanel';
@@ -205,7 +206,15 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
   const filteredFoods = useMemo(() => catalogueSearch(foodQuery).filter(food => food.isActive && !lockedCategories.includes(food.category) && (catalogCategory === 'All' || food.category === catalogCategory)), [catalogueSearch, foodQuery, lockedCategories, catalogCategory]);
   const predictions = useMemo(()=>contextualPicks(foodCatalog,expenseHistory,expenseDate.getTime(),currentMember?.id||'',currentMember?.userId).filter(p=>!lockedCategories.includes(p.food.category)&&(catalogCategory==='All'||p.food.category===catalogCategory)),[foodCatalog,expenseHistory,expenseDate,currentMember?.id,currentMember?.userId,lockedCategories,catalogCategory]);
   useEffect(()=>setCatalogLimit(12),[foodQuery,catalogCategory]);
-  const selectedFoodIds=useMemo(()=>new Set(items.map(item=>item.foodId)),[items]);
+  const copies=useMemo(()=>{
+    const map=new Map<string,string[]>();
+    for(const item of items)if(item.foodId){
+      const keys=map.get(item.foodId)||[];
+      keys.push(item.key);
+      map.set(item.foodId,keys);
+    }
+    return map;
+  },[items]);
   const smartPickFoods = uniqueSmartPicks(predictions, filteredFoods).map(p=>p.food);
   const setPageSwipeEnabled = (enabled: boolean) => {
     navigation.getParent?.()?.setOptions?.({ swipeEnabled: enabled });
@@ -511,6 +520,10 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
     && (itemPayerMode || splitMethod !== 'auto-remaining' || (manualAllocations[payerIds[0]] || 0) <= total);
   const titleMissing = entryType === 'food' && !title.trim();
   const itemIssues = expenseItemIssues(effectiveItems, new Set(expenseParticipants.map(p => p.id)));
+  const copyNumberFor=(item:DraftItem)=>{
+    const keys=item.foodId?copies.get(item.foodId):undefined;
+    return keys&&keys.length>1?keys.indexOf(item.key)+1:undefined;
+  };
   const displayItems = useMemo(() => {
     const category = (item: DraftItem) => foodCatalog.find(food => food.id === item.foodId)?.category || 'Other';
     return [...items].sort((a, b) => category(a).localeCompare(category(b)));
@@ -650,7 +663,7 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
       consumers: defaultConsumers,
     };
     newItem.lineId = newItem.key;
-    setItems(prev => pick.foodId && prev.some(item => item.foodId === pick.foodId) ? prev : [...prev, newItem]);
+    setItems(prev => prev.length>=MAX_LINES ? prev : [...prev, newItem]);
   };
 
   const handleRemoveDish = (key: string) => {
@@ -662,10 +675,8 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
     }));
   };
 
-  const toggleMasterFood = (food: any) => {
-    const existing = items.find((item) => item.foodId === food.id);
-    if (existing) handleRemoveDish(existing.key);
-    else handleAddFood({ foodId: food.id, name: food.name, price: food.defaultPrice ?? 0 });
+  const addMasterFood = (food: FoodCatalogItem) => {
+    handleAddFood({ foodId: food.id, name: food.name, price: food.defaultPrice ?? 0 });
   };
 
   const addFoodToCatalogAndExpense = async () => {
@@ -1113,19 +1124,20 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.smartPickScroll} keyboardShouldPersistTaps="handled">
               {smartPickFoods.map((food) => {
-                const selected = selectedFoodIds.has(food.id);
+                const count=copies.get(food.id)?.length||0;
+                const selected=count>0;
                 return <AnimatedPressable
                   key={`smart-${food.id}`}
                   style={[styles.smartPick, selected && styles.smartPickSelected]}
-                  onPress={() => toggleMasterFood(food)}
+                  disabled={items.length>=MAX_LINES} onPress={() => addMasterFood(food)}
                   scaleTo={0.95}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
-                  accessibilityLabel={`${selected ? 'Remove' : 'Add'} ${food.name} smart pick`}
+                  accessibilityLabel={`Add ${food.name} smart pick`}
                 >
                   <View style={styles.smartPickTopLine}>
                     <Text numberOfLines={1} style={[styles.smartPickName, selected && styles.smartPickNameSelected]}>{food.name}</Text>
-                    {selected ? <Check size={14} color={themeColor("#74D6A3")} /> : <Plus size={14} color={themeColor("#8FBEFF")} />}
+                    {selected&&<Text style={styles.smartPickNameSelected}>×{count}</Text>}<Plus size={14} color={themeColor("#8FBEFF")} />
                   </View>
                   <Text numberOfLines={1} style={styles.smartPickMeta}>{food.category} · {currency}{food.defaultPrice ?? 0}</Text>
                 </AnimatedPressable>;
@@ -1151,8 +1163,15 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
           )}
           <PanelScrollView onTouchStart={() => setCatalogueTouch(true)} onTouchEnd={() => setCatalogueTouch(false)} onTouchCancel={() => setCatalogueTouch(false)} style={styles.catalogResultList} nestedScrollEnabled preventPanelCollapse keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
               {filteredFoods.slice(0,catalogLimit).map((food) => {
-                const selected = selectedFoodIds.has(food.id);
-                return <AnimatedPressable key={food.id} style={[styles.inlineFoodRow, selected && styles.inlineFoodRowSelected]} onPress={() => toggleMasterFood(food)} scaleTo={0.96}><View style={{ flex: 1 }}><Text style={styles.inlineFoodName}>{food.name}</Text><Text style={styles.inlineFoodMeta}>{food.category}</Text></View><Text style={styles.inlineFoodPrice}>{currency}{food.defaultPrice ?? 0}</Text><Text style={styles.inlineFoodAction}>{selected ? 'Remove' : 'Add'}</Text></AnimatedPressable>;
+                const count=copies.get(food.id)?.length||0;
+                const selected=count>0;
+                return <View key={food.id} style={[styles.inlineFoodRow,selected&&styles.inlineFoodRowSelected]}>
+                  <AnimatedPressable style={{flex:1,minHeight:44,justifyContent:'center'}} disabled={items.length>=MAX_LINES} onPress={()=>addMasterFood(food)} accessibilityRole="button" accessibilityLabel={'Add '+food.name}>
+                    <Text numberOfLines={2} style={styles.inlineFoodName}>{food.name}</Text>
+                    <Text numberOfLines={1} style={styles.inlineFoodMeta}>{food.category} · {food.defaultPrice?currency+food.defaultPrice:'Variable'}</Text>
+                  </AnimatedPressable>
+                  <LineStepper name={food.name} count={count} full={items.length>=MAX_LINES} onAdd={()=>addMasterFood(food)} onRemove={()=>setItems(prev=>removeLatest(prev,food.id))}/>
+                </View>;
               })}
               {filteredFoods.length>catalogLimit && <Button title="Show more items" variant="outline" onPress={()=>setCatalogLimit(n=>n+16)}/>}
           </PanelScrollView>
@@ -1172,15 +1191,16 @@ export const AddExpenseScreen: React.FC<{ navigation: any; route: any }> = ({ na
           <>
           {!itemPayerMode && <Button title="Set payers for each item" variant="outline" onPress={()=>{setItems(prev=>prev.map(i=>({...i,payerAllocations:[]})));setCorrectItemPayers(true);}}/>}
           {displayItems.map((item, index) => (
-            <FadeInView key={item.key} delay={index * 80} duration={320}>
+            <FadeInView key={item.key} delay={Math.min(index,3)*30} duration={180}>
               {(index === 0 || foodCatalog.find(f => f.id === item.foodId)?.category !== foodCatalog.find(f => f.id === displayItems[index - 1].foodId)?.category) && <Text style={{ color: themeColor("#C4BCFF"), fontSize: 13, fontWeight: '600', marginTop: 8, marginBottom: 10 }}>{foodCatalog.find(f => f.id === item.foodId)?.category || 'Other items'}</Text>}
-              <ItemAdvancedPanel payerContent={itemPayerMode && <ItemPayers replaceDefault={!isEditing && item.payerAllocations === undefined} name={item.name} total={calculateItemTotal(item)} currency={currency} members={members} allocations={effectiveItems[items.indexOf(item)]?.payerAllocations || []} onFocus={scrollFocusedInputIntoView} onChange={(payerAllocations,equalItemFunding)=>setItems(prev=>prev.map(v=>v.key===item.key?{...v,payerAllocations,equalItemFunding}:v))}/>} item={effectiveItems[items.indexOf(item)] || item} currency={currency} names={Object.fromEntries(expenseParticipants.map(m=>[m.id,m.displayName]))} onFocus={scrollFocusedInputIntoView} onChange={updated=>setItems(prev=>prev.map(v=>v.key===item.key?{...updated,payerAllocations:v.payerAllocations,equalItemFunding:v.equalItemFunding,key:item.key}:v))}>
+              <ItemAdvancedPanel copyNumber={copyNumberFor(item)} payerContent={itemPayerMode && <ItemPayers replaceDefault={!isEditing && item.payerAllocations === undefined} name={item.name} total={calculateItemTotal(item)} currency={currency} members={members} allocations={effectiveItems[items.indexOf(item)]?.payerAllocations || []} onFocus={scrollFocusedInputIntoView} onChange={(payerAllocations,equalItemFunding)=>setItems(prev=>prev.map(v=>v.key===item.key?{...v,payerAllocations,equalItemFunding}:v))}/>} item={effectiveItems[items.indexOf(item)] || item} currency={currency} names={Object.fromEntries(expenseParticipants.map(m=>[m.id,m.displayName]))} onFocus={scrollFocusedInputIntoView} onChange={updated=>setItems(prev=>prev.map(v=>v.key===item.key?{...updated,payerAllocations:v.payerAllocations,equalItemFunding:v.equalItemFunding,key:item.key}:v))}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
                   <AnimatedPressable style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => setItems(prev => prev.map(v => v.key === item.key ? { ...v, assignedAmounts: undefined, consumers: [...activeMembers.map(m => v.consumers.find(c => c.memberId === m.id) || { memberId: m.id, extraAmount: 0 }), ...v.consumers.filter(c => guests.some(g => g.id === c.memberId))] } : v))}><Text style={{ color: themeColor("#C4BCFF") }}>All members</Text></AnimatedPressable>
                   {!!item.assignedAmounts && <AnimatedPressable style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => setItems(prev => prev.map(v => v.key === item.key ? { ...v, assignedAmounts: undefined } : v))}><Text style={{ color: themeColor("#E8C57D") }}>Reset adjusted shares</Text></AnimatedPressable>}
               </View>
 
               <DishCard
+                copyNumber={copyNumberFor(item)}
                 item={item}
                 members={expenseParticipants}
                 currency={currency}
@@ -1362,6 +1382,7 @@ const PersonPicker = React.memo(React.forwardRef<PickerHandle,PickerProps>(funct
 }));
 
 interface DishCardProps {
+  copyNumber?: number;
   item: DraftItem;
   members: ExpenseParticipant[];
   currency: string;
@@ -1380,6 +1401,7 @@ interface DishCardProps {
 }
 
 const DishCard: React.FC<DishCardProps> = ({
+  copyNumber,
   item,
   members,
   currency,
@@ -1409,7 +1431,7 @@ const DishCard: React.FC<DishCardProps> = ({
     <Card style={styles.dishCard}>
       <View style={styles.dishHeader}>
         <Text style={styles.dishName} numberOfLines={1}>
-          {item.name}
+          {item.name}{copyNumber ? ` · ${copyNumber}` : ''}
         </Text>
         <View style={styles.priceInputWrap}>
           <Text style={styles.currencyPrefix}>{currency}</Text>

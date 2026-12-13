@@ -1,5 +1,15 @@
 # BillTurn App Flow
 
+## Phase 50 — Repayments, repeated items, Settings and history
+
+Payment accepted → refresh overdue border and action center with the current ledger. Ignore rejected and cancelled requests.
+
+Settings → Export history. Expense → catalogue or person search → minus/count/plus → review each line. Preserve unrelated repayments during edits.
+
+Settings → Export history → Save CSV → Android file picker → server-verified export → saved, cancelled or retryable error. Preserve current role and export controls.
+
+Admin overview and room settings show the same active count. Inactive profiles remain manageable, permanent removals leave the roster.
+
 ## Phase 49 — Setup and access
 
 Settings → Share app or Invite room. Tour → setup and notification permission or skip. Profile → selected session spending, all-cycle dues and expandable payments. Settings → Manage access → confirm permanent removal. Settings or signed-in room chooser → Delete my account → disclose retention → Google verification → clear memberships → delete Firebase login. Active owners must first resolve their rooms. Failed cleanup is retryable. Background update notification opens app for standard checks.

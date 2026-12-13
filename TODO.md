@@ -1,5 +1,19 @@
 # BillTurn TODO
 
+## Phase 50 — Repayments, repeated items, Settings and history
+
+- [x] 50.1 `done` — Traced layout and CSV paths.
+- [x] 50.2 `done` — Disclosure fix.
+- [x] 50.3 `done` — Admin export.
+- [x] 50.4 `done` — Test and build.
+- [x] 50.4a `done` — Correct live roster counts and rebuild.
+- [x] 50.4b `done` — Repayment-aware edits. Preserve stricter deletion rules.
+- [x] 50.4c `done` — Settings.
+- [x] 50.4d `done` — Repeated lines.
+- [x] 50.4e `done` — TypeScript, 144 unit and 46 emulator tests passed. Android 14 fixture verified collapse, saving CSV, navigation and repeated items. Signed APK passed upgrade, alignment and cold start checks.
+- [x] 50.4f `done` — Overdue recovery and sync timing.
+- [ ] 50.5 `in progress` — Spark rules deployed and verified. Publish and verify GitHub release.
+
 ## Phase 49 — Setup and access
 
 - [x] 49.1 `done` — Traced existing flows.
