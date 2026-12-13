@@ -13,15 +13,16 @@ interface CardProps {
 }
 
 export const Card: React.FC<CardProps> = ({ children, style, onLongPress, delayLongPress = 450, accessibilityLabel, accessibilityHint, onLayout }) => {
-  const { styles, color: themeColor } = useAppTheme(baseStyles);
+  const { styles, season } = useAppTheme(baseStyles);
 
   if (onLongPress) {
-    return <Pressable style={[styles.card, style]} onLayout={onLayout} onLongPress={onLongPress} delayLongPress={delayLongPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}>{children}</Pressable>;
+    return <Pressable style={[styles.card, season==='Winter'&&styles.ice, style]} onLayout={onLayout} onLongPress={onLongPress} delayLongPress={delayLongPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}>{children}</Pressable>;
   }
-  return <View style={[styles.card, style]} onLayout={onLayout}>{children}</View>;
+  return <View style={[styles.card, season==='Winter'&&styles.ice, style]} onLayout={onLayout}>{children}</View>;
 };
 
 const baseStyles = StyleSheet.create({
+  ice:{backgroundColor:'rgba(23,51,86,0.82)',borderWidth:1,borderColor:'rgba(145,207,255,0.24)',borderTopColor:'rgba(201,239,255,0.48)'},
   card: {
     backgroundColor: '#121B32',
     borderRadius: 12,

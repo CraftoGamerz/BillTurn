@@ -1,5 +1,9 @@
 # BillTurn Frontend Guidelines
 
+## Phase 51 — Daily spending, Winter and update policy
+
+Use proportional vertical bars and readable dates, selected state and reduced-motion support. Frost shared Winter cards and buttons with translucent fills and light edges. Keep status colors intact.
+
 ## Phase 50 — Repayments, repeated items, Settings and history
 
 Keep the existing red border and recovery thresholds. Suppress it during unverified sync.

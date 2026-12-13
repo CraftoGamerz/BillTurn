@@ -1,3 +1,4 @@
+import { WinterGloss } from './WinterGloss';
 import { formatError } from '../utils/errorHelpers';
 import { useAppTheme } from '../theme/useAppTheme';
 import React, { useState, useRef } from 'react';
@@ -28,7 +29,8 @@ export const Button: React.FC<ButtonProps> = ({
   icon,
   accessibilityLabel,
 }) => {
-  const { styles, color: themeColor } = useAppTheme(baseStyles);
+  const { styles, color: themeColor, season } = useAppTheme(baseStyles);
+  const glossy=season==='Winter'&&!disabled&&variant!=='danger';
 
   const busy = useRef(false);
   const [loading, setLoading] = useState(false);
@@ -70,6 +72,8 @@ export const Button: React.FC<ButtonProps> = ({
         styles.button,
         { backgroundColor: getBackgroundColor() },
         variant === 'outline' && styles.outline,
+        glossy&&styles.ice,
+        glossy&&variant==='outline'&&{backgroundColor:'rgba(83,145,211,0.14)'},
         (disabled || loading) && styles.disabled,
         style,
       ]}
@@ -80,6 +84,7 @@ export const Button: React.FC<ButtonProps> = ({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel || title}
     >
+      {glossy&&<WinterGloss/>}
       {loading ? (
         <ActivityIndicator color={themeColor("#FFFFFF")} size="small" />
       ) : (
@@ -105,6 +110,7 @@ const baseStyles = StyleSheet.create({
     minWidth: 0,
     alignSelf: 'stretch',
   },
+  ice:{overflow:'hidden',borderWidth:1,borderColor:'rgba(161,216,255,0.36)',borderTopColor:'rgba(226,250,255,0.68)'},
   outline: {
     borderWidth: 1,
     borderColor: '#394B70',

@@ -1,5 +1,9 @@
 # BillTurn Product Requirements
 
+## Phase 51 — Daily spending, Winter and update policy
+
+Replace Home trend line with daily bars. Retain private scopes, 7/14 days and drilldown. Show total, daily average and peak shortcut. Give Winter shared controls an icy finish. Let publisher set minimum version without a paid service. Older installed clients cannot enforce it retroactively.
+
 ## Phase 50 — Repayments, repeated items, Settings and history
 
 Overdue warnings reflect approved repayments immediately. Dismissed requests have no effect.

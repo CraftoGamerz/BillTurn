@@ -78,11 +78,19 @@ export const HomeScreen: React.FC = () => {
 
   const dayData = useMemo<DayExpenseData[]>(() => {
     const today = new Date();
+    const buckets=new Map<number,typeof activeExpenses>();
+    const start=new Date(today.getFullYear(),today.getMonth(),today.getDate()-trendDays+1).getTime();
+    for(const expense of activeExpenses){
+      if(expense.date<start)continue;
+      const key=localDayStart(expense.date);
+      const group=buckets.get(key)||[];
+      group.push(expense);
+      buckets.set(key,group);
+    }
     return Array.from({ length: trendDays }, (_, index) => {
       const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (trendDays - 1 - index));
       const dayStart = localDayStart(date.getTime());
-      const dayEnd = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime();
-      const allDayExpenses = activeExpenses.filter((expense) => expense.date >= dayStart && expense.date < dayEnd);
+      const allDayExpenses=buckets.get(dayStart)||[];
       const dayExpenses = trendScope === 'room'
         ? allDayExpenses.map((expense) => ({ expense, amount: expense.total })).filter((entry) => entry.amount > 0)
         : allDayExpenses.map((expense) => ({ expense, amount: calculateExpenseMemberShares(expense)[currentMember?.id || ''] || 0 })).filter((entry) => entry.amount > 0);
@@ -153,7 +161,7 @@ export const HomeScreen: React.FC = () => {
             {activeMembers.map((member) => <AnimatedPressable key={member.id} style={styles.memberAvatar} onPress={() => setSelectedMemberId(member.id)} scaleTo={0.9} accessibilityRole="button" accessibilityLabel={`View ${member.displayName}`}><Avatar size={36} uri={member.avatarUrl} name={member.displayName} /></AnimatedPressable>)}
           </ScrollView>
         </View>
-        <DayWiseExpenseChart data={dayData} currency={currency} scope={trendScope} onScopeChange={setTrendScope} rangeDays={trendDays} onRangeChange={setTrendDays} roomLabel={fullHistory ? 'Room total' : 'Visible expenses'} />
+        <DayWiseExpenseChart key={displayedSeasonId} data={dayData} currency={currency} scope={trendScope} onScopeChange={setTrendScope} rangeDays={trendDays} onRangeChange={setTrendDays} roomLabel={fullHistory ? 'Room total' : 'Visible expenses'} />
 
         <AnalyticsChart categoryData={categoryData} currency={currency} scope={trendScope} roomLabel={fullHistory ? 'Room' : 'Visible'} />
         <Text style={styles.section}>Recent expenses</Text>

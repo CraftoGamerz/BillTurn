@@ -1,5 +1,9 @@
 # BillTurn Implementation Plan
 
+## Phase 51 — Daily spending, Winter and update policy
+
+51.1 Add daily bars, summaries and peak shortcut. 51.2 Apply Winter surfaces. 51.3 Add minimum-version checks and release configuration. 51.4 Validate Android, tests and signed build. 51.5 Publish and verify.
+
 ## Phase 50 — Repayments, repeated items, Settings and history
 
 50.1 Inspect existing history and export paths.

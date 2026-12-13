@@ -1,5 +1,9 @@
 # BillTurn Backend Structure
 
+## Phase 51 — Daily spending, Winter and update policy
+
+Latest GitHub release notes may contain a standalone Minimum version: X.Y.Z line. Require update only when installed < minimum <= latest verified version. Keep this line on later releases while enforcing the floor. Remove it to make updates optional. Ignore malformed or ambiguous directives. Cache the last validated required release for offline restart and revalidate on resume. Clear after upgrade or a successful policy withdrawal. No server version enforcement.
+
 ## Phase 50 — Repayments, repeated items, Settings and history
 
 Do not age surplus debt for the time spent awaiting approval. Preserve original expense dates and FIFO order.

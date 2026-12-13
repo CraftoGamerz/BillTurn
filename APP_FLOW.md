@@ -1,5 +1,9 @@
 # BillTurn App Flow
 
+## Phase 51 — Daily spending, Winter and update policy
+
+Home → daily bars → select day or peak → entries. Scope and range reset details. Winter applies with current theme precedence. On launch/resume check latest verified release. Required update blocks dismissal while allowing download retry and Android permission return. Unreachable GitHub must not lock a first launch.
+
 ## Phase 50 — Repayments, repeated items, Settings and history
 
 Payment accepted → refresh overdue border and action center with the current ledger. Ignore rejected and cancelled requests.

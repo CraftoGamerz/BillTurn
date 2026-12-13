@@ -25,9 +25,16 @@ export function readRelease(data: any, installed: string) {
       typeof apk.digest !== 'string' || !/^sha256:[a-f0-9]{64}$/.test(apk.digest)) {
     throw new Error('Invalid Android release');
   }
-  const notes = typeof data.body === 'string' ? data.body.trim().slice(0, 6000)
+  const body:string=typeof data.body==='string'?data.body:'';
+  const directives=body.split(/\r?\n/).filter(line=>/^Minimum version:/i.test(line.trim()));
+  const minimum=directives.length===1?directives[0].split(':').slice(1).join(':').trim():'';
+  let required=false;
+  try{
+    required=!!minimum&&newer(minimum,installed)&&!newer(minimum,version);
+  }catch{ /* Ignore invalid policy. Only accept exact numeric versions. */ }
+  const notes = body ? body.replace(/^Minimum version:.*$/gim,'').trim().slice(0, 6000)
     .replace(/^#{1,6}\s+/gm, '').replace(/^[-*] /gm, '• ').replace(/\*\*/g, '') : '';
-  return { version, url, digest: apk.digest.slice(7) as string, size: apk.size as number,
+  return { required, version, url, digest: apk.digest.slice(7) as string, size: apk.size as number,
     notes: notes || 'A new version of BillTurn is available.' };
 }
 export type Release = NonNullable<ReturnType<typeof readRelease>>;

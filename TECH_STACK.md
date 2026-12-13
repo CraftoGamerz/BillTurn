@@ -1,5 +1,9 @@
 # BillTurn Technical Stack
 
+## Phase 51 — Daily spending, Winter and update policy
+
+BillTurn 1.0.19 code 20. Existing React Native, Reanimated, SVG, GitHub Releases and installer. No new dependency or Firebase changes.
+
 ## Phase 50 — Repayments, repeated items, Settings and history
 
 Use existing settlement event replay and device clock.

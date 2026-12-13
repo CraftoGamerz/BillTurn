@@ -1,5 +1,13 @@
 # BillTurn TODO
 
+## Phase 51 — Daily spending, Winter and update policy
+
+- [x] 51.1 `done` — Daily chart.
+- [x] 51.2 `done` — Winter finish.
+- [x] 51.3 `done` — Release policy.
+- [x] 51.4 `done` — TypeScript and 146 tests passed. Verified Winter, daily bars, peak and 14-day range on Android 14. Mock release verified required prompt, Android Back and withdrawal. Release signature, alignment, upgrade and cold launch passed.
+- [ ] 51.5 `in progress` — Publish.
+
 ## Phase 50 — Repayments, repeated items, Settings and history
 
 - [x] 50.1 `done` — Traced layout and CSV paths.

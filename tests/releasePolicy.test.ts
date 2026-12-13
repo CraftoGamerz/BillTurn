@@ -25,3 +25,13 @@ test('long release notes remain bounded and short notes remain complete',()=>{
  assert.equal(readRelease({...data,body},'1.0.12')?.notes,body.slice(0,6000));
  assert.equal(readRelease({...data,body:'One change'},'1.0.12')?.notes,'One change');
 });
+
+test('publisher can enforce a floor independently of optional upgrades',()=>{
+  const policy=(value:string,installed='1.0.11')=>readRelease({...data,body:'Changes\nMinimum version: '+value},installed);
+  assert.equal(policy('1.0.12')?.required,true);
+  assert.equal(policy('1.0.12','1.0.12')?.required,false);
+  assert.equal(policy('1.0.13')?.required,true);
+  assert.equal(policy('1.0.13')?.notes,'Changes');
+  for(const value of ['1.0.14','broken','1.0.12\nMinimum version: 1.0.13','1.0.12-extra'])assert.equal(policy(value)?.required,false);
+  assert.equal(readRelease(data,'1.0.11')?.required,false);
+});

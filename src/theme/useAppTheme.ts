@@ -21,5 +21,5 @@ function sheetFor<T>(styles: T, season: ReturnType<typeof useSeasonTheme>): T {
 }
 export function useAppTheme<T>(styles?: T) {
   const season = useSeasonTheme();
-  return useMemo(() => ({ styles: sheetFor(styles, season) as T, palette: palettes[season], color: (value: string) => themedColor(value, season) }), [season, styles]);
+  return useMemo(() => ({ season, styles: sheetFor(styles, season) as T, palette: palettes[season], color: (value: string) => themedColor(value, season) }), [season, styles]);
 }

@@ -54,3 +54,15 @@ export function buildMonotonePath(points: ChartPoint[]): string {
   }
   return path;
 }
+
+export function dailySummary(days:readonly {amount:number}[]){
+  const cents=days.map(d=>Number.isFinite(d.amount)?Math.max(0,Math.round(d.amount*100)):0);
+  const peak=Math.max(0,...cents);
+  const sum=cents.reduce((total,value)=>total+value,0);
+  return {
+    total:sum/100,
+    average:days.length?Math.round(sum/days.length)/100:0,
+    peakIndex:peak?cents.lastIndexOf(peak):-1,
+    ratios:cents.map(value=>peak?value/peak:0),
+  };
+}

@@ -15,6 +15,7 @@ import {Card} from './Card';
 const installer = NativeModules.UpdateInstaller;
 const supported = Platform.OS === 'android' && !!installer;
 const autoKey = 'billturn:autoReleaseCheck';
+const requiredKey='billturn:requiredRelease';
 const alertsKey = 'billturn:releaseNotifications';
 async function preferences(){
   const [[,automatic],[,alerts]]=await AsyncStorage.multiGet([autoKey, alertsKey]);
@@ -63,7 +64,7 @@ export function UpdateSettings() {
       BillTurn {installer.version}{message ? ' · ' + message : ''}
     </Text>
     {(['automatic','alerts'] as const).map(key=>{
-      const label=key==='automatic'?'Check automatically':'Notify me about updates';
+      const label=key==='automatic'?'Show optional updates automatically':'Notify me about updates';
       return <View key={key} style={{flexDirection:'row',alignItems:'center',minHeight:48}}>
         <Text style={{color:'#DBE3F7',flex:1}}>{label}</Text>
         <Switch accessibilityLabel={label} trackColor={{true:palette.primary,false:palette.border}}
@@ -71,6 +72,7 @@ export function UpdateSettings() {
           value={!!prefs?.automatic&&prefs[key]&&(key!=='alerts'||allowed===true)} onValueChange={v=>void save(key,v)}/>
       </View>;
     })}
+    <Text style={{color:palette.secondary,fontSize:12,marginBottom:12}}>Required updates are always checked.</Text>
     <Button variant="outline" disabled={checking} title={checking?'Checking…':'Check for updates'}
       onPress={()=>useCheck.setState(s=>({request:s.request+1}))} />
     <Button title="Release history" variant="outline" style={{marginTop:8}}
@@ -84,7 +86,7 @@ export function UpdatePrompt() {
   const insets = useSafeAreaInsets();
   const available = height - insets.top - insets.bottom - 32;
   const compact = available < 340 || width < 320 || fontScale > 1.3;
-  const showing = useRef(false);
+  const showing = useRef<Release|null>(null);
   const [release, setRelease] = useState<Release|null>(null);
   const [progress, setProgress] = useState('');
   const [notice, setNotice] = useState('');
@@ -99,32 +101,51 @@ export function UpdatePrompt() {
     let background = AppState.currentState === 'background';
     const automatic = async () => (await AsyncStorage.getItem(autoKey)) !== 'off';
     const check = async (manual: boolean) => {
-      if (pending || showing.current || (!manual && background)) return;
+      if (pending || busy.current || (!manual && background)) return;
+      const display=(next:Release|null)=>{
+        if(!alive||busy.current)return;
+        if(showing.current?.digest!==next?.digest)setNotice('');
+        showing.current=next;
+        setRelease(next);
+      };
       const controller = new AbortController();
       pending = controller;
       useCheck.setState({checking:true, message:''});
       const timer = setTimeout(()=>controller.abort(),12000);
       try {
-        if (!manual && !(await automatic())) return;
+        if(!showing.current){
+          try{
+            const cached=await AsyncStorage.getItem(requiredKey);
+            const prior=cached&&readRelease(JSON.parse(cached),installer.version);
+            if(prior&&prior.required)display(prior);
+            else if(cached)await AsyncStorage.removeItem(requiredKey);
+          }catch{ /* Always retry the trusted online release. */ }
+        }
         if (!alive) return;
         const response = await fetch(latestEndpoint, {
           signal:controller.signal,
           headers:{Accept:'application/vnd.github+json', 'Cache-Control':'no-cache'},
         });
         if (!response.ok && response.status !== 404) throw new Error('Release check failed');
-        const next = response.status === 404 ? null : readRelease(await response.json(),installer.version);
+        const raw=response.status===404?null:await response.json();
+        const next=raw?readRelease(raw,installer.version):null;
+        if(!alive||busy.current)return;
+        if(next?.required){
+          display(next);
+          await AsyncStorage.setItem(requiredKey,JSON.stringify({tag_name:raw.tag_name,body:raw.body,assets:raw.assets.filter((a:any)=>a.browser_download_url===next.url)})).catch(()=>undefined);
+        }else{
+          await AsyncStorage.removeItem(requiredKey).catch(()=>undefined);
+          if(showing.current?.required)display(null);
+        }
         if (!alive) return;
         if (!next) {
           useCheck.setState({message:'No newer release available.'});
           return;
         }
         useCheck.setState({message:`Version ${next.version} available`});
-        if ((manual || await automatic()) && alive && !background) {
-          showing.current = true;
-          setNotice('');
-          setRelease(next);
-        }
+        if(!next.required&&(manual||await automatic())&&!background)display(next);
       } catch {
+        if(alive&&showing.current?.required)setNotice('Could not refresh. Check your connection and retry.');
         if (alive && manual) useCheck.setState({message:'Could not check GitHub. Try again.'});
       } finally {
         clearTimeout(timer);
@@ -154,8 +175,8 @@ export function UpdatePrompt() {
 
   if (!release) return null;
   const close = () => {
-    if (busy.current) return;
-    showing.current = false;
+    if (busy.current||release.required) return;
+    showing.current = null;
     setRelease(null);
   };
   const install = async () => {
@@ -199,8 +220,9 @@ export function UpdatePrompt() {
         <Button icon={<Download size={18} color="white"/>} disabled={!!progress}
           title={progress || (verifiedDownload.current===release.digest?'Install':`Update · ${(release.size/1e6).toFixed(1)} MB`)}
           onPress={()=>{void install();}} />
-        <Button variant="outline" title={job.current?'Cancel download':'Later'}
-          disabled={!!progress&&!job.current} onPress={()=>{if(job.current) void job.current.cancelAsync().catch(()=>{});else close();}}/>
+        {(!release.required||job.current)&&<Button variant="outline" title={job.current?'Cancel download':'Later'}
+          disabled={!!progress&&!job.current} onPress={()=>{if(job.current) void job.current.cancelAsync().catch(()=>{});else close();}}/>}
+        {release.required&&!progress&&<Button title="Check again" variant="outline" onPress={()=>useCheck.setState(s=>({request:s.request+1}))}/>}
     </View>
   );
   return <Modal transparent visible animationType="fade" onRequestClose={close}>
@@ -213,7 +235,7 @@ export function UpdatePrompt() {
           contentContainerStyle={{paddingRight:8, paddingBottom:4}}>
           <Text style={{color:palette.accent,fontWeight:'600'}}>BillTurn {release.version}</Text>
           <Text accessibilityRole="header" style={{fontSize:22,fontWeight:'700',color:'#F5F7FF',marginVertical:10}}>
-            Good news, a new update is here!
+            {release.required?'Update required':'Good news, a new update is here!'}
           </Text>
           <Text style={{color:'#DBE3F7',fontSize:15,lineHeight:23}}>{release.notes}</Text>
           {compact && actions}
